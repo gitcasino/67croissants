@@ -1,0 +1,372 @@
+// FRESHMART Prisma Schema
+// PostgreSQL database for the FRESHMART supermarket e-commerce platform.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ ENUMS ============
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PACKED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  UPI
+  CARD
+  COD
+}
+
+enum DeliveryOption {
+  STANDARD
+  EXPRESS
+  SCHEDULED
+}
+
+// ============ USERS & AUTH ============
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  phone        String?
+  passwordHash String
+  role         Role      @default(CUSTOMER)
+  avatar       String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  addresses     Address[]
+  orders        Order[]
+  cart          Cart?
+  wishlist      Wishlist?
+  payments      Payment[]
+  couponUsages  CouponUsage[]
+  offersApplied OfferUsage[]
+
+  @@index([email])
+}
+
+// ============ ADDRESS ============
+
+model Address {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  label      String
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  pincode    String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  orders Order[]
+
+  @@index([userId])
+}
+
+// ============ CATEGORY & PRODUCTS ============
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  image       String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products        Product[]
+  offersOnFeature CategoryOnOffer[]
+
+  @@index([slug])
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  brand        String
+  description  String
+  image        String?
+  category     Category @relation(fields: [categoryId], references: [id])
+  categoryId   String
+  unit         String
+  price        Float
+  mrp          Float
+  discountPct  Float    @default(0)
+  rating       Float    @default(0)
+  ratingCount  Int      @default(0)
+  isActive     Boolean  @default(true)
+  isFeatured   Boolean  @default(false)
+  isPopular    Boolean  @default(false)
+  isNew        Boolean  @default(false)
+  nutritionalInfo String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  inventory     Inventory?
+  cartItems     CartItem[]
+  wishlistItems WishlistItem[]
+  orderItems    OrderItem[]
+  offersOnFeature ProductOffer[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([isActive])
+}
+
+model Inventory {
+  id             String  @id @default(cuid())
+  product        Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId      String  @unique
+  sku            String  @unique
+  stock          Int     @default(0)
+  reorderPoint   Int     @default(10)
+  warehouse      String  @default("Main Warehouse")
+  updatedAt      DateTime @updatedAt
+
+  @@index([productId])
+}
+
+// ============ CART ============
+
+model Cart {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items CartItem[]
+
+  @@index([userId])
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  cartId    String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Int     @default(1)
+
+  @@unique([cartId, productId])
+  @@index([productId])
+}
+
+// ============ WISHLIST ============
+
+model Wishlist {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique
+
+  items WishlistItem[]
+
+  @@index([userId])
+}
+
+model WishlistItem {
+  id         String    @id @default(cuid())
+  wishlist   Wishlist  @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  wishlistId String
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId  String
+  createdAt  DateTime  @default(now())
+
+  @@unique([wishlistId, productId])
+  @@index([productId])
+}
+
+// ============ ORDERS ============
+
+model Order {
+  id              String         @id @default(cuid())
+  orderNumber     String         @unique
+  user            User           @relation(fields: [userId], references: [id])
+  userId          String
+  address         Address        @relation(fields: [addressId], references: [id])
+  addressId       String
+  status          OrderStatus    @default(PLACED)
+  paymentStatus   PaymentStatus  @default(PENDING)
+  paymentMethod   PaymentMethod
+  deliveryOption  DeliveryOption @default(STANDARD)
+  deliverySlot    String?
+  subTotal        Float
+  discount        Float          @default(0)
+  deliveryFee     Float
+  tax             Float
+  total           Float
+  couponCode      String?
+  couponDiscount  Float          @default(0)
+  deliveryAgent   String?
+  estimatedDelivery DateTime?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  items      OrderItem[]
+  payments   Payment[]
+  couponUse  CouponUsage?
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderNumber])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId   String
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+  name      String
+  brand     String
+  image     String?
+  unit      String
+  price     Float
+  quantity  Int
+  total     Float
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ============ PAYMENTS ============
+
+model Payment {
+  id            String        @id @default(cuid())
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId       String
+  user          User          @relation(fields: [userId], references: [id])
+  userId        String
+  method        PaymentMethod
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  transactionId String?       @unique
+  provider      String        @default("freshmart-demo")
+  metadata      Json?
+  createdAt     DateTime      @default(now())
+
+  @@index([orderId])
+  @@index([userId])
+}
+
+// ============ COUPONS ============
+
+model Coupon {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  description  String?
+  discountType String   @default("PERCENT") // PERCENT | FIXED
+  discountValue Float
+  minOrder     Float    @default(0)
+  maxDiscount  Float?
+  maxUsage     Int?
+  usedCount    Int      @default(0)
+  expiresAt    DateTime?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  usages    CouponUsage[]
+  offers    Offer[]
+}
+
+model CouponUsage {
+  id        String   @id @default(cuid())
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+  couponId  String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  order     Order    @relation(fields: [orderId], references: [id])
+  orderId   String   @unique
+  discount  Float
+  usedAt    DateTime @default(now())
+
+  @@index([couponId])
+  @@index([userId])
+}
+
+// ============ OFFERS ============
+
+model Offer {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  banner      String?
+  discountType String  @default("PERCENT")
+  discountValue Float
+  minOrder    Float    @default(0)
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  coupon      Coupon?  @relation(fields: [couponId], references: [id])
+  couponId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  categories CategoryOnOffer[]
+  products   ProductOffer[]
+  usages     OfferUsage[]
+}
+
+model CategoryOnOffer {
+  offer      Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  offerId    String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId String
+
+  @@id([offerId, categoryId])
+}
+
+model ProductOffer {
+  offer     Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  offerId   String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+
+  @@id([offerId, productId])
+}
+
+model OfferUsage {
+  id        String   @id @default(cuid())
+  offer     Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  offerId   String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  usedAt    DateTime @default(now())
+
+  @@index([offerId])
+}

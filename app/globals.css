@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 40% 99%;
+    --foreground: 152 30% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 152 30% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 152 30% 10%;
+    --primary: 141 70% 30%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 140 35% 95%;
+    --secondary-foreground: 141 60% 22%;
+    --muted: 150 20% 96%;
+    --muted-foreground: 152 10% 42%;
+    --accent: 140 45% 94%;
+    --accent-foreground: 141 60% 20%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 141 60% 34%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 45%;
+    --warning-foreground: 0 0% 100%;
+    --info: 210 100% 42%;
+    --info-foreground: 0 0% 100%;
+    --fresh-dark: 152 40% 12%;
+    --border: 152 18% 88%;
+    --input: 152 18% 84%;
+    --ring: 141 70% 30%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 152 35% 8%;
+    --foreground: 40 20% 95%;
+    --card: 152 30% 12%;
+    --card-foreground: 40 20% 95%;
+    --popover: 152 30% 12%;
+    --popover-foreground: 40 20% 95%;
+    --primary: 141 60% 45%;
+    --primary-foreground: 152 35% 8%;
+    --secondary: 152 30% 18%;
+    --secondary-foreground: 40 20% 90%;
+    --muted: 152 25% 18%;
+    --muted-foreground: 152 12% 65%;
+    --accent: 152 30% 20%;
+    --accent-foreground: 40 20% 92%;
+    --destructive: 0 60% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 152 22% 22%;
+    --input: 152 22% 24%;
+    --ring: 141 60% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Prevent horizontal scroll globally */
+body {
+  overflow-x: hidden;
+}
+
+/* Focus ring accessibility */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Hide scrollbar for horizontal carousels but keep scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Number input arrows removal */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+@layer utilities {
+  .container-px {
+    @apply px-4 sm:px-6 lg:px-8;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}
