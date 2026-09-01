@@ -3,10 +3,9 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-// Local SVG product image assets (stored under public/images/products/*.svg).
-// Individual product/category/offer image paths are derived from their slug at
-// seed time; this map is used as a safe fallback keyed by descriptive name.
-const IMG = (name: string) => `/images/products/${name}.svg`;
+// Unsplash image URLs that are stable and CDN-served
+const IMG = (key: string) =>
+  `https://images.unsplash.com/${key}?auto=format&fit=crop&w=800&q=70`;
 
 const imgs = {
   milk: IMG("photo-1550583724-b2692b85b150"),
@@ -16,7 +15,7 @@ const imgs = {
   apple: IMG("photo-1560806887-1e4cd0b6cbd6"),
   orange: IMG("photo-1547514701-42782101795e"),
   grapes: IMG("photo-1537640538966-79f369143f8f"),
-  tomato: IMG("tomato-local"),
+  tomato: IMG("photo-1546094096-0df4bcaaa337"),
   potato: IMG("photo-1518977676601-b53f82aba655"),
   onion: IMG("photo-1508747703725-719777637510"),
   carrot: IMG("photo-1598170845058-32b9d6a5da37"),
@@ -246,7 +245,7 @@ async function main() {
   const cats: Record<string, any> = {};
   for (const [i, c] of catDefs.entries()) {
     cats[c.slug] = await prisma.category.create({
-      data: { ...c, image: `/images/categories/${c.slug}.svg`, sortOrder: i + 1 },
+      data: { ...c, sortOrder: i + 1 },
     });
   }
 
@@ -367,7 +366,7 @@ async function main() {
         slug: p.slug,
         brand: p.brand,
         description: p.desc,
-        image: `/images/products/${p.slug}.svg`,
+        image: p.img,
         unit: p.unit,
         price: p.price,
         mrp: p.mrp,
@@ -473,18 +472,12 @@ async function main() {
     { title: "Pantry Fillers", description: "Stock up on cooking essentials.", discountType: "PERCENT", discountValue: 18, sortOrder: 4, image: imgs.oil, categorySlug: "pantry" },
   ];
   const offers = [];
-  const offerBanners: Record<number, string> = {
-    1: "/images/offers/dairy-delights.svg",
-    2: "/images/offers/fresh-fruits-veggies.svg",
-    3: "/images/offers/morning-breakfast.svg",
-    4: "/images/offers/pantry-fillers.svg",
-  };
   for (const o of offerDefs) {
     const offer = await prisma.offer.create({
       data: {
         title: o.title,
         description: o.description,
-        banner: offerBanners[o.sortOrder] ?? o.image,
+        banner: o.image,
         discountType: o.discountType,
         discountValue: o.discountValue,
         startDate: new Date(now.getTime() - 1000 * 60 * 60 * 24 * 5),
