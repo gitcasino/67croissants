@@ -20,7 +20,7 @@ import { requireAdmin } from "@/lib/auth";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
 
-export const metadata = { title: "FreshMart Admin" };
+export const metadata = { title: "67Croissants Admin" };
 
 export default async function AdminLayout({
   children,
@@ -39,7 +39,7 @@ export default async function AdminLayout({
             <Store className="h-5 w-5" />
           </span>
           <div>
-            <p className="font-display text-lg font-bold leading-none">FreshMart</p>
+            <p className="font-display text-lg font-bold leading-none">67Croissants</p>
             <p className="text-xs text-muted-foreground">Admin Panel</p>
           </div>
         </Link>

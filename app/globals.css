@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Local font stacks — no external font network dependency.
+   Approximates the previous Inter (sans) / Sora (display) pairing. */
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
 @layer base {
   :root {
     --background: 40 40% 99%;

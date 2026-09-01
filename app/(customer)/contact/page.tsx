@@ -1,5 +1,4 @@
 import {
-  Mail,
   Phone,
   MapPin,
   Clock,
@@ -18,19 +17,13 @@ const CHANNELS = [
     icon: Phone,
     title: "Call us",
     desc: "Mon-Sat, 9AM to 9PM",
-    value: "+91 98765 43210",
-  },
-  {
-    icon: Mail,
-    title: "Email us",
-    desc: "We reply within 24 hours",
-    value: "support@freshmart.com",
+    value: "+91 67676 76767",
   },
   {
     icon: MapPin,
     title: "Visit us",
     desc: "Head office",
-    value: "FreshMart HQ, MG Road, Bengaluru",
+    value: "67Croissants, 67 Lane, Kollam - 676767",
   },
   {
     icon: Clock,
@@ -85,23 +78,23 @@ export default function ContactPage() {
           </p>
           <form className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="c-name">Your name</Label>
-                <Input id="c-name" name="name" placeholder="John Doe" required />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="c-email">Email</Label>
-                <Input id="c-email" name="email" type="email" placeholder="you@example.com" required />
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="c-name">Your name</Label>
+              <Input id="c-name" name="name" placeholder="John Doe" required />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="c-subject">Subject</Label>
-              <Input id="c-subject" name="subject" placeholder="How can we help?" required />
+              <Label htmlFor="c-phone">Phone</Label>
+              <Input id="c-phone" name="phone" type="tel" placeholder="+91 67676 76767" required />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="c-message">Message</Label>
-              <Textarea id="c-message" name="message" rows={5} placeholder="Write your message here..." required />
-            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="c-subject">Subject</Label>
+            <Input id="c-subject" name="subject" placeholder="How can we help?" required />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="c-message">Message</Label>
+            <Textarea id="c-message" name="message" rows={5} placeholder="Write your message here..." required />
+          </div>
             <Button type="submit" className="w-full sm:w-auto">
               <Send className="h-4 w-4" />
               Send Message

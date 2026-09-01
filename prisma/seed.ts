@@ -3,9 +3,10 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-// Unsplash image URLs that are stable and CDN-served
-const IMG = (key: string) =>
-  `https://images.unsplash.com/${key}?auto=format&fit=crop&w=800&q=70`;
+// Local SVG product image assets (stored under public/images/products/*.svg).
+// Individual product/category/offer image paths are derived from their slug at
+// seed time; this map is used as a safe fallback keyed by descriptive name.
+const IMG = (name: string) => `/images/products/${name}.svg`;
 
 const imgs = {
   milk: IMG("photo-1550583724-b2692b85b150"),
@@ -15,7 +16,7 @@ const imgs = {
   apple: IMG("photo-1560806887-1e4cd0b6cbd6"),
   orange: IMG("photo-1547514701-42782101795e"),
   grapes: IMG("photo-1537640538966-79f369143f8f"),
-  tomato: IMG("photo-1546094096-0df4bcaaa337"),
+  tomato: IMG("tomato-local"),
   potato: IMG("photo-1518977676601-b53f82aba655"),
   onion: IMG("photo-1508747703725-719777637510"),
   carrot: IMG("photo-1598170845058-32b9d6a5da37"),
@@ -107,9 +108,9 @@ async function main() {
 
   const admin = await prisma.user.create({
     data: {
-      name: "FreshMart Admin",
-      email: "admin@freshmart.com",
-      phone: "9876543210",
+      name: "67Croissants Admin",
+      email: "admin@67croissants.local",
+      phone: "6767676767",
       passwordHash: adminPassword,
       role: Role.ADMIN,
     },
@@ -118,7 +119,7 @@ async function main() {
   const customer = await prisma.user.create({
     data: {
       name: "Priya Sharma",
-      email: "customer@freshmart.com",
+      email: "customer@67croissants.local",
       phone: "9876501234",
       passwordHash: customerPassword,
       role: Role.CUSTOMER,
@@ -162,21 +163,21 @@ async function main() {
       fullName: "Priya Sharma",
       phone: "9876501234",
       line1: "B-402, Green Meadows Apartments",
-      line2: "Ward 12, MG Road",
-      city: "Bengaluru",
-      state: "Karnataka",
-      pincode: "560001",
+      line2: "67 Lane",
+      city: "Kollam",
+      state: "Kerala",
+      pincode: "676767",
       isDefault: true,
     },
     {
       label: "Office",
       fullName: "Priya Sharma",
       phone: "9876501234",
-      line1: "WeWork, Whitefield",
-      line2: "EPIP Zone",
-      city: "Bengaluru",
-      state: "Karnataka",
-      pincode: "560066",
+      line1: "67Croissants, 67 Lane",
+      line2: "",
+      city: "Kollam",
+      state: "Kerala",
+      pincode: "676767",
       isDefault: false,
     },
     {
@@ -245,7 +246,7 @@ async function main() {
   const cats: Record<string, any> = {};
   for (const [i, c] of catDefs.entries()) {
     cats[c.slug] = await prisma.category.create({
-      data: { ...c, sortOrder: i + 1 },
+      data: { ...c, image: `/images/categories/${c.slug}.svg`, sortOrder: i + 1 },
     });
   }
 
@@ -254,7 +255,7 @@ async function main() {
   const products: any[] = [];
   const featured = new Set([
     "full-cream-milk", "farm-fresh-eggs", "brown-bread", "bananas-elakkai",
-    "silver-onion", "tomato-bangalore", "paneer-fresh", "basmati-rice-premium",
+    "silver-onion", "tomato-local", "paneer-fresh", "basmati-rice-premium",
     "chicken-curry-cut", "apple-fuji-graded",
   ]);
 
@@ -272,43 +273,43 @@ async function main() {
     // Bakery
     { name: "100% Whole Wheat Brown Bread", slug: "brown-bread", brand: "The Harvest Gold", category: "bakery", unit: "400 g", price: 45, mrp: 52, rating: 4.5, ratingCount: 1560, desc: "Soft and healthy whole wheat bread, perfect for sandwiches.", img: imgs.bread, featured: true, popular: true, info: "Rich in fibre and whole grains" },
     { name: "Classic White Bread", slug: "white-bread", brand: "Britannia", category: "bakery", unit: "400 g", price: 40, mrp: 46, rating: 4.3, ratingCount: 1100, desc: "Soft classic sandwich bread for everyday use.", img: imgs.bread },
-    { name: "Butter Croissant (2 pcs)", slug: "butter-croissant", brand: "FreshMart Bakes", category: "bakery", unit: "2 pcs", price: 120, mrp: 140, rating: 4.6, ratingCount: 310, desc: "Flaky, buttery croissants baked fresh in-house.", img: imgs.bread },
+    { name: "Butter Croissant (2 pcs)", slug: "butter-croissant", brand: "67Croissants Bakes", category: "bakery", unit: "2 pcs", price: 120, mrp: 140, rating: 4.6, ratingCount: 310, desc: "Flaky, buttery croissants baked fresh in-house.", img: imgs.bread },
     { name: "Multi-Grain Bread", slug: "multi-grain-bread", brand: "The Harvest Gold", category: "bakery", unit: "400 g", price: 55, mrp: 62, rating: 4.4, ratingCount: 420, desc: "Healthy multi-grain bread with seeds and oats.", img: imgs.bread },
 
     // Fruits
-    { name: "Elakkai Bananas", slug: "bananas-elakkai", brand: "FreshMart Select", category: "fruits", unit: "1 kg", price: 45, mrp: 52, rating: 4.6, ratingCount: 1780, desc: "Sweet, ripe Elakkai (Yelakki) bananas, rich in potassium.", img: imgs.banana, featured: true, popular: true },
-    { name: "Royal Gala Apples", slug: "apples-gala", brand: "FreshMart Select", category: "fruits", unit: "1 kg", price: 240, mrp: 280, rating: 4.5, ratingCount: 980, desc: "Crisp and juicy Royal Gala apples, premium graded.", img: imgs.apple },
-    { name: "Fuji Apples (Graded)", slug: "apple-fuji-graded", brand: "FreshMart Select", category: "fruits", unit: "4 pcs", price: 150, mrp: 175, rating: 4.6, ratingCount: 640, desc: "Sweet and crunchy Fuji apples, individually graded.", img: imgs.apple, featured: true },
-    { name: "Nagpur Oranges", slug: "oranges-nagpur", brand: "FreshMart Select", category: "fruits", unit: "1 kg", price: 90, mrp: 105, rating: 4.5, ratingCount: 830, desc: "Sweet and tangy Nagpur oranges, loaded with vitamin C.", img: imgs.orange },
-    { name: "Green Seedless Grapes", slug: "green-grapes", brand: "FreshMart Select", category: "fruits", unit: "500 g", price: 85, mrp: 99, rating: 4.4, ratingCount: 560, desc: "Crunchy, sweet seedless green grapes.", img: imgs.grapes },
-    { name: "Alphonso Mangoes", slug: "alphonso-mangoes", brand: "FreshMart Select", category: "fruits", unit: "6 pcs", price: 420, mrp: 480, rating: 4.8, ratingCount: 410, desc: "Premium Alphonso mangoes with rich, creamy flesh.", img: imgs.mango },
-    { name: "Fresh Strawberries", slug: "fresh-strawberries", brand: "FreshMart Select", category: "fruits", unit: "250 g", price: 160, mrp: 190, rating: 4.7, ratingCount: 520, desc: "Plump, juicy strawberries for desserts and snacking.", img: imgs.strawberry },
-    { name: "Watermelon", slug: "watermelon", brand: "FreshMart Select", category: "fruits", unit: "1 pc (approx 3 kg)", price: 90, mrp: 110, rating: 4.3, ratingCount: 380, desc: "Sweet, hydrating watermelon, perfect for summers.", img: imgs.watermelon },
+    { name: "Elakkai Bananas", slug: "bananas-elakkai", brand: "67Croissants Select", category: "fruits", unit: "1 kg", price: 45, mrp: 52, rating: 4.6, ratingCount: 1780, desc: "Sweet, ripe Elakkai (Yelakki) bananas, rich in potassium.", img: imgs.banana, featured: true, popular: true },
+    { name: "Royal Gala Apples", slug: "apples-gala", brand: "67Croissants Select", category: "fruits", unit: "1 kg", price: 240, mrp: 280, rating: 4.5, ratingCount: 980, desc: "Crisp and juicy Royal Gala apples, premium graded.", img: imgs.apple },
+    { name: "Fuji Apples (Graded)", slug: "apple-fuji-graded", brand: "67Croissants Select", category: "fruits", unit: "4 pcs", price: 150, mrp: 175, rating: 4.6, ratingCount: 640, desc: "Sweet and crunchy Fuji apples, individually graded.", img: imgs.apple, featured: true },
+    { name: "Nagpur Oranges", slug: "oranges-nagpur", brand: "67Croissants Select", category: "fruits", unit: "1 kg", price: 90, mrp: 105, rating: 4.5, ratingCount: 830, desc: "Sweet and tangy Nagpur oranges, loaded with vitamin C.", img: imgs.orange },
+    { name: "Green Seedless Grapes", slug: "green-grapes", brand: "67Croissants Select", category: "fruits", unit: "500 g", price: 85, mrp: 99, rating: 4.4, ratingCount: 560, desc: "Crunchy, sweet seedless green grapes.", img: imgs.grapes },
+    { name: "Alphonso Mangoes", slug: "alphonso-mangoes", brand: "67Croissants Select", category: "fruits", unit: "6 pcs", price: 420, mrp: 480, rating: 4.8, ratingCount: 410, desc: "Premium Alphonso mangoes with rich, creamy flesh.", img: imgs.mango },
+    { name: "Fresh Strawberries", slug: "fresh-strawberries", brand: "67Croissants Select", category: "fruits", unit: "250 g", price: 160, mrp: 190, rating: 4.7, ratingCount: 520, desc: "Plump, juicy strawberries for desserts and snacking.", img: imgs.strawberry },
+    { name: "Watermelon", slug: "watermelon", brand: "67Croissants Select", category: "fruits", unit: "1 pc (approx 3 kg)", price: 90, mrp: 110, rating: 4.3, ratingCount: 380, desc: "Sweet, hydrating watermelon, perfect for summers.", img: imgs.watermelon },
 
     // Vegetables
-    { name: "Tomato (Bangalore)", slug: "tomato-bangalore", brand: "FreshMart Farm", category: "vegetables", unit: "500 g", price: 35, mrp: 40, rating: 4.4, ratingCount: 1650, desc: "Farm-fresh Bangalore tomatoes, ripe and ready to use.", img: imgs.tomato, featured: true, popular: true },
-    { name: "Silver Onions", slug: "silver-onion", brand: "FreshMart Farm", category: "vegetables", unit: "1 kg", price: 40, mrp: 45, rating: 4.6, ratingCount: 2100, desc: "Crisp silver onions essential for everyday cooking.", img: imgs.onion, popular: true },
-    { name: "Kufri Potatoes", slug: "potatoes-kufri", brand: "FreshMart Farm", category: "vegetables", unit: "1 kg", price: 35, mrp: 40, rating: 4.5, ratingCount: 1980, desc: "Great for curries, chips and everyday cooking.", img: imgs.potato, popular: true },
-    { name: "Fresh Carrots", slug: "carrots-fresh", brand: "FreshMart Farm", category: "vegetables", unit: "500 g", price: 40, mrp: 46, rating: 4.5, ratingCount: 760, desc: "Crunchy, sweet carrots rich in beta-carotene.", img: imgs.carrot },
-    { name: "Palak (Spinach) Bunch", slug: "palak-spinach", brand: "FreshMart Farm", category: "vegetables", unit: "250 g", price: 25, mrp: 30, rating: 4.4, ratingCount: 620, desc: "Fresh green palak leaves, great for palak paneer and saag.", img: imgs.spinach },
-    { name: "Green Capsicum", slug: "green-capsicum", brand: "FreshMart Farm", category: "vegetables", unit: "500 g", price: 55, mrp: 62, rating: 4.4, ratingCount: 540, desc: "Fresh, crisp green bell peppers.", img: imgs.capsicum },
-    { name: "Cucumber", slug: "cucumber", brand: "FreshMart Farm", category: "vegetables", unit: "500 g", price: 20, mrp: 24, rating: 4.3, ratingCount: 480, desc: "Cool and crisp cucumbers for salads and snacks.", img: imgs.cucumber },
-    { name: "Broccoli", slug: "broccoli", brand: "FreshMart Farm", category: "vegetables", unit: "250 g", price: 70, mrp: 80, rating: 4.5, ratingCount: 300, desc: "Nutrient-rich fresh broccoli florets.", img: imgs.broccoli },
-    { name: "Cabbage", slug: "cabbage", brand: "FreshMart Farm", category: "vegetables", unit: "1 pc", price: 30, mrp: 34, rating: 4.3, ratingCount: 410, desc: "Fresh and crunchy green cabbage.", img: imgs.cabbage },
-    { name: "Button Mushrooms", slug: "button-mushrooms", brand: "FreshMart Farm", category: "vegetables", unit: "200 g", price: 65, mrp: 75, rating: 4.5, ratingCount: 330, desc: "Clean, fresh button mushrooms for curries and stir-fries.", img: imgs.mushroom },
-    { name: "Garlic", slug: "garlic", brand: "FreshMart Farm", category: "vegetables", unit: "250 g", price: 45, mrp: 50, rating: 4.4, ratingCount: 520, desc: "Aromatic fresh garlic for flavourful cooking.", img: imgs.garlic },
-    { name: "Ginger", slug: "ginger", brand: "FreshMart Farm", category: "vegetables", unit: "250 g", price: 35, mrp: 40, rating: 4.4, ratingCount: 480, desc: "Fresh ginger root for everyday cooking and tea.", img: imgs.ginger },
-    { name: "Lemons", slug: "lemons", brand: "FreshMart Farm", category: "vegetables", unit: "500 g", price: 40, mrp: 45, rating: 4.5, ratingCount: 600, desc: "Juicy lemons rich in vitamin C.", img: imgs.lemon },
-    { name: "Cauliflower", slug: "cauliflower", brand: "FreshMart Farm", category: "vegetables", unit: "1 pc", price: 45, mrp: 50, rating: 4.3, ratingCount: 350, desc: "Fresh white cauliflower florets.", img: imgs.cauliflower },
-    { name: "Green Beans", slug: "green-beans", brand: "FreshMart Farm", category: "vegetables", unit: "250 g", price: 30, mrp: 34, rating: 4.3, ratingCount: 300, desc: "Tender fresh green beans for Indian cooking.", img: imgs.beans },
-    { name: "Fresh Corn Cob", slug: "fresh-corn-cob", brand: "FreshMart Farm", category: "vegetables", unit: "2 pcs", price: 40, mrp: 45, rating: 4.4, ratingCount: 280, desc: "Sweet fresh corn cobs for grilling and roasting.", img: imgs.corn },
-    { name: "Green Chillies", slug: "green-chillies", brand: "FreshMart Farm", category: "vegetables", unit: "100 g", price: 15, mrp: 18, rating: 4.3, ratingCount: 320, desc: "Fresh green chillies for that extra kick.", img: imgs.greenChilli },
+    { name: "Tomato (Local)", slug: "tomato-local", brand: "67Croissants Farm", category: "vegetables", unit: "500 g", price: 35, mrp: 40, rating: 4.4, ratingCount: 1650, desc: "Farm-fresh local tomatoes, ripe and ready to use.", img: imgs.tomato, featured: true, popular: true },
+    { name: "Silver Onions", slug: "silver-onion", brand: "67Croissants Farm", category: "vegetables", unit: "1 kg", price: 40, mrp: 45, rating: 4.6, ratingCount: 2100, desc: "Crisp silver onions essential for everyday cooking.", img: imgs.onion, popular: true },
+    { name: "Kufri Potatoes", slug: "potatoes-kufri", brand: "67Croissants Farm", category: "vegetables", unit: "1 kg", price: 35, mrp: 40, rating: 4.5, ratingCount: 1980, desc: "Great for curries, chips and everyday cooking.", img: imgs.potato, popular: true },
+    { name: "Fresh Carrots", slug: "carrots-fresh", brand: "67Croissants Farm", category: "vegetables", unit: "500 g", price: 40, mrp: 46, rating: 4.5, ratingCount: 760, desc: "Crunchy, sweet carrots rich in beta-carotene.", img: imgs.carrot },
+    { name: "Palak (Spinach) Bunch", slug: "palak-spinach", brand: "67Croissants Farm", category: "vegetables", unit: "250 g", price: 25, mrp: 30, rating: 4.4, ratingCount: 620, desc: "Fresh green palak leaves, great for palak paneer and saag.", img: imgs.spinach },
+    { name: "Green Capsicum", slug: "green-capsicum", brand: "67Croissants Farm", category: "vegetables", unit: "500 g", price: 55, mrp: 62, rating: 4.4, ratingCount: 540, desc: "Fresh, crisp green bell peppers.", img: imgs.capsicum },
+    { name: "Cucumber", slug: "cucumber", brand: "67Croissants Farm", category: "vegetables", unit: "500 g", price: 20, mrp: 24, rating: 4.3, ratingCount: 480, desc: "Cool and crisp cucumbers for salads and snacks.", img: imgs.cucumber },
+    { name: "Broccoli", slug: "broccoli", brand: "67Croissants Farm", category: "vegetables", unit: "250 g", price: 70, mrp: 80, rating: 4.5, ratingCount: 300, desc: "Nutrient-rich fresh broccoli florets.", img: imgs.broccoli },
+    { name: "Cabbage", slug: "cabbage", brand: "67Croissants Farm", category: "vegetables", unit: "1 pc", price: 30, mrp: 34, rating: 4.3, ratingCount: 410, desc: "Fresh and crunchy green cabbage.", img: imgs.cabbage },
+    { name: "Button Mushrooms", slug: "button-mushrooms", brand: "67Croissants Farm", category: "vegetables", unit: "200 g", price: 65, mrp: 75, rating: 4.5, ratingCount: 330, desc: "Clean, fresh button mushrooms for curries and stir-fries.", img: imgs.mushroom },
+    { name: "Garlic", slug: "garlic", brand: "67Croissants Farm", category: "vegetables", unit: "250 g", price: 45, mrp: 50, rating: 4.4, ratingCount: 520, desc: "Aromatic fresh garlic for flavourful cooking.", img: imgs.garlic },
+    { name: "Ginger", slug: "ginger", brand: "67Croissants Farm", category: "vegetables", unit: "250 g", price: 35, mrp: 40, rating: 4.4, ratingCount: 480, desc: "Fresh ginger root for everyday cooking and tea.", img: imgs.ginger },
+    { name: "Lemons", slug: "lemons", brand: "67Croissants Farm", category: "vegetables", unit: "500 g", price: 40, mrp: 45, rating: 4.5, ratingCount: 600, desc: "Juicy lemons rich in vitamin C.", img: imgs.lemon },
+    { name: "Cauliflower", slug: "cauliflower", brand: "67Croissants Farm", category: "vegetables", unit: "1 pc", price: 45, mrp: 50, rating: 4.3, ratingCount: 350, desc: "Fresh white cauliflower florets.", img: imgs.cauliflower },
+    { name: "Green Beans", slug: "green-beans", brand: "67Croissants Farm", category: "vegetables", unit: "250 g", price: 30, mrp: 34, rating: 4.3, ratingCount: 300, desc: "Tender fresh green beans for Indian cooking.", img: imgs.beans },
+    { name: "Fresh Corn Cob", slug: "fresh-corn-cob", brand: "67Croissants Farm", category: "vegetables", unit: "2 pcs", price: 40, mrp: 45, rating: 4.4, ratingCount: 280, desc: "Sweet fresh corn cobs for grilling and roasting.", img: imgs.corn },
+    { name: "Green Chillies", slug: "green-chillies", brand: "67Croissants Farm", category: "vegetables", unit: "100 g", price: 15, mrp: 18, rating: 4.3, ratingCount: 320, desc: "Fresh green chillies for that extra kick.", img: imgs.greenChilli },
 
     // Meat & Seafood
-    { name: "Chicken Curry Cut (Boneless)", slug: "chicken-curry-cut", brand: "FreshMart Meat", category: "meat-seafood", unit: "500 g", price: 220, mrp: 250, rating: 4.5, ratingCount: 780, desc: "Fresh, hygienically packed boneless chicken for curries.", img: imgs.chicken, featured: true, popular: true },
-    { name: "Country Chicken (Whole)", slug: "country-chicken", brand: "FreshMart Meat", category: "meat-seafood", unit: "1 kg", price: 480, mrp: 540, rating: 4.6, ratingCount: 320, desc: "Farm-raised country chicken, full of flavour.", img: imgs.chicken },
-    { name: "Rohu Fish (Fresh Cut)", slug: "rohu-fish", brand: "FreshMart Meat", category: "meat-seafood", unit: "500 g", price: 210, mrp: 240, rating: 4.4, ratingCount: 410, desc: "Fresh river fish, cleaned and cut to order.", img: imgs.fish },
-    { name: "Atlantic Salmon Fillets", slug: "atlantic-salmon", brand: "FreshMart Meat", category: "meat-seafood", unit: "250 g", price: 420, mrp: 480, rating: 4.6, ratingCount: 210, desc: "Premium salmon fillets rich in omega-3.", img: imgs.salmon },
+    { name: "Chicken Curry Cut (Boneless)", slug: "chicken-curry-cut", brand: "67Croissants Meat", category: "meat-seafood", unit: "500 g", price: 220, mrp: 250, rating: 4.5, ratingCount: 780, desc: "Fresh, hygienically packed boneless chicken for curries.", img: imgs.chicken, featured: true, popular: true },
+    { name: "Country Chicken (Whole)", slug: "country-chicken", brand: "67Croissants Meat", category: "meat-seafood", unit: "1 kg", price: 480, mrp: 540, rating: 4.6, ratingCount: 320, desc: "Farm-raised country chicken, full of flavour.", img: imgs.chicken },
+    { name: "Rohu Fish (Fresh Cut)", slug: "rohu-fish", brand: "67Croissants Meat", category: "meat-seafood", unit: "500 g", price: 210, mrp: 240, rating: 4.4, ratingCount: 410, desc: "Fresh river fish, cleaned and cut to order.", img: imgs.fish },
+    { name: "Atlantic Salmon Fillets", slug: "atlantic-salmon", brand: "67Croissants Meat", category: "meat-seafood", unit: "250 g", price: 420, mrp: 480, rating: 4.6, ratingCount: 210, desc: "Premium salmon fillets rich in omega-3.", img: imgs.salmon },
 
     // Beverages
     { name: "Real Orange Juice", slug: "real-orange-juice", brand: "Real", category: "beverages", unit: "1 L", price: 120, mrp: 135, rating: 4.5, ratingCount: 860, desc: "100% fruit juice with no added sugar.", img: imgs.juice, popular: true },
@@ -366,7 +367,7 @@ async function main() {
         slug: p.slug,
         brand: p.brand,
         description: p.desc,
-        image: p.img,
+        image: `/images/products/${p.slug}.svg`,
         unit: p.unit,
         price: p.price,
         mrp: p.mrp,
@@ -472,12 +473,18 @@ async function main() {
     { title: "Pantry Fillers", description: "Stock up on cooking essentials.", discountType: "PERCENT", discountValue: 18, sortOrder: 4, image: imgs.oil, categorySlug: "pantry" },
   ];
   const offers = [];
+  const offerBanners: Record<number, string> = {
+    1: "/images/offers/dairy-delights.svg",
+    2: "/images/offers/fresh-fruits-veggies.svg",
+    3: "/images/offers/morning-breakfast.svg",
+    4: "/images/offers/pantry-fillers.svg",
+  };
   for (const o of offerDefs) {
     const offer = await prisma.offer.create({
       data: {
         title: o.title,
         description: o.description,
-        banner: o.image,
+        banner: offerBanners[o.sortOrder] ?? o.image,
         discountType: o.discountType,
         discountValue: o.discountValue,
         startDate: new Date(now.getTime() - 1000 * 60 * 60 * 24 * 5),
@@ -579,7 +586,7 @@ async function main() {
         amount: total,
         status: paymentStatus,
         transactionId: `TXN-${100000 + i}`,
-        provider: "freshmart-demo",
+        provider: "67croissants-demo",
       },
     });
   }
@@ -598,8 +605,8 @@ async function main() {
 
   console.log("Seed complete!");
   console.log("----------------------------------------");
-  console.log("Admin:    admin@freshmart.com   / admin123");
-  console.log("Customer: customer@freshmart.com / customer123");
+  console.log("Admin:    admin@67croissants.local / admin123");
+  console.log("Customer: customer@67croissants.local / customer123");
   console.log(`Products: ${products.length}, Categories: ${catDefs.length}`);
 }
 

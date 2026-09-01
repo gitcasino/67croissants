@@ -192,16 +192,16 @@ function HeroImageCollage() {
   return (
     <div className="relative mx-auto h-[420px] w-full max-w-lg">
       <div className="absolute left-0 top-8 h-44 w-64 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
-        <Image src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=70" alt="Fresh produce" fill sizes="256px" className="object-cover" />
+        <Image src="/images/categories/vegetables.svg" alt="Fresh produce" fill sizes="256px" className="object-cover" />
       </div>
       <div className="absolute right-0 top-0 h-44 w-64 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
-        <Image src="https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=600&q=70" alt="Fresh milk" fill sizes="256px" className="object-cover" />
+        <Image src="/images/categories/dairy.svg" alt="Fresh milk" fill sizes="256px" className="object-cover" />
       </div>
       <div className="absolute bottom-0 left-16 h-44 w-64 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
-        <Image src="https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?auto=format&fit=crop&w=600&q=70" alt="Fresh eggs" fill sizes="256px" className="object-cover" />
+        <Image src="/images/categories/dairy.svg" alt="Fresh eggs" fill sizes="256px" className="object-cover" />
       </div>
       <div className="absolute bottom-10 right-10 h-32 w-52 overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
-        <Image src="https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=600&q=70" alt="Bananas" fill sizes="208px" className="object-cover" />
+        <Image src="/images/categories/fruits.svg" alt="Bananas" fill sizes="208px" className="object-cover" />
       </div>
     </div>
   );
@@ -239,9 +239,9 @@ function FreshProduceBanner() {
             </div>
             <div className="hidden grid-cols-3 gap-3 lg:grid">
               {[
-                { src: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=400&q=60", label: "Veggies" },
-                { src: "https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2?auto=format&fit=crop&w=400&q=60", label: "Fruits" },
-                { src: "https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=400&q=60", label: "Leaves" },
+                { src: "/images/categories/vegetables.svg", label: "Veggies" },
+                { src: "/images/categories/fruits.svg", label: "Fruits" },
+                { src: "/images/categories/vegetables.svg", label: "Leaves" },
               ].map((img) => (
                 <div key={img.label} className="relative h-40 overflow-hidden rounded-xl shadow-lg">
                   <Image src={img.src} alt={img.label} fill sizes="(max-width:1024px) 0px, 200px" className="object-cover" />
@@ -259,7 +259,7 @@ function TrustSection() {
   return (
     <section className="py-12 lg:py-16">
       <div className="container">
-        <SectionHeading title="Why shop with FreshMart?" subtitle="We make fresh living easy" />
+        <SectionHeading title="Why shop with 67Croissants?" subtitle="We make fresh living easy" />
         <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Truck, title: "Lightning-fast delivery", desc: "Standard in 2-3 hours, express in 60 minutes in select areas." },

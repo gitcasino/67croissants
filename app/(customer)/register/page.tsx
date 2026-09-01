@@ -36,7 +36,7 @@ export default function RegisterPage() {
         setError(data.error || "Registration failed");
         return;
       }
-      toast.success("Account created! Welcome to FreshMart 🎉");
+      toast.success("Account created! Welcome to 67Croissants 🎉");
       router.push("/");
       router.refresh();
     } catch {
@@ -55,7 +55,7 @@ export default function RegisterPage() {
           </div>
           <CardTitle className="mt-2 text-2xl">Create your account</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Join FreshMart and start shopping fresh
+            Join 67Croissants and start shopping fresh
           </p>
         </CardHeader>
         <CardContent>

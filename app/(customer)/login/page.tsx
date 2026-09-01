@@ -57,7 +57,7 @@ export default function LoginPage() {
           </div>
           <CardTitle className="mt-2 text-2xl">Welcome back</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Login to your FreshMart account
+            Login to your 67Croissants account
           </p>
         </CardHeader>
         <CardContent>
@@ -116,10 +116,10 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-4 rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
-            Demo — Admin: <span className="font-semibold">admin@freshmart.com</span> /{" "}
+            Demo — Admin: <span className="font-semibold">admin@67croissants.local</span> /{" "}
             <span className="font-semibold">admin123</span>
             <br />
-            Demo — Customer: <span className="font-semibold">customer@freshmart.com</span> /{" "}
+            Demo — Customer: <span className="font-semibold">customer@67croissants.local</span> /{" "}
             <span className="font-semibold">customer123</span>
           </div>
 

@@ -3,7 +3,7 @@ import { PaymentStatus } from "@prisma/client";
 import type { PaymentMethod } from "@prisma/client";
 
 /**
- * FRESHMART Demo Payment Service.
+ * 67CROISSANTS Demo Payment Service.
  *
  * In production this would call a real payment gateway (e.g. Razorpay).
  * Each provider implements the same interface (createPaymentIntent, processPayment).
@@ -58,7 +58,7 @@ export async function processPayment(
       amount: input.amount,
       status,
       transactionId,
-      provider: "freshmart-demo",
+      provider: "67croissants-demo",
       metadata: { method: input.method, demo: true },
     },
   });

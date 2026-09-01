@@ -1,5 +1,5 @@
-// FRESHMART Prisma Schema
-// PostgreSQL database for the FRESHMART supermarket e-commerce platform.
+// 67Croissants Prisma Schema
+// PostgreSQL database for the 67Croissants supermarket e-commerce platform.
 
 generator client {
   provider = "prisma-client-js"
@@ -274,7 +274,7 @@ model Payment {
   amount        Float
   status        PaymentStatus @default(PENDING)
   transactionId String?       @unique
-  provider      String        @default("freshmart-demo")
+  provider      String        @default("67croissants-demo")
   metadata      Json?
   createdAt     DateTime      @default(now())
 

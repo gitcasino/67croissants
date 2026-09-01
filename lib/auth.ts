@@ -4,7 +4,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/db";
 import type { Role } from "@prisma/client";
 
-const SESSION_COOKIE = "freshmart_session";
+const SESSION_COOKIE = "67croissants_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function getSecret(): Uint8Array {

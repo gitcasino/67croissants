@@ -33,7 +33,7 @@ export default async function CheckoutSuccessPage({
           Order placed successfully!
         </h1>
         <p className="mt-2 text-muted-foreground">
-          Thank you for shopping with FreshMart. Your order is confirmed.
+          Thank you for shopping with 67Croissants. Your order is confirmed.
         </p>
         <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm">
           <Package className="h-4 w-4 text-primary" />

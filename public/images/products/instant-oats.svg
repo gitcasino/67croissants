@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf5df"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#g)"/>
+<circle cx="330" cy="70" r="150" fill="#d9b93d" opacity="0.08"/>
+<circle cx="60" cy="350" r="120" fill="#e9d37f" opacity="0.10"/>
+<g transform="translate(140,64)"><path d="M82 128h96a48 48 0 0 1-96 0z" fill="#e9d37f" stroke="#d9b93d" stroke-width="6"/><path d="M100 112c-8-18 16-18 8 0M142 112c-8-18 16-18 8 0" stroke="#d9b93d" stroke-width="6" stroke-linecap="round"/><circle cx="112" cy="102" r="10" fill="#f0dc8a"/><circle cx="152" cy="102" r="10" fill="#f0dc8a"/></g>
+<rect x="24" y="22" width="90" height="26" rx="13" fill="#d9b93d" opacity="0.9"/>
+<text x="69" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">67CROISSANTS</text>
+<text x="200" y="318" text-anchor="middle" font-size="30" font-weight="700" fill="#1a2b20">Instant Oats</text>
+<text x="200" y="348" text-anchor="middle" font-size="16" font-weight="500" fill="#5a6b5e">Saffola</text>
+</svg>

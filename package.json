@@ -1,8 +1,8 @@
 {
-  "name": "freshmart",
+  "name": "croissants67",
   "version": "1.0.0",
   "private": true,
-  "description": "FRESHMART — Fresh groceries. Delivered simply.",
+  "description": "67Croissants — Fresh groceries. Delivered simply.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1e8"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#g)"/>
+<circle cx="330" cy="70" r="150" fill="#e86b3a" opacity="0.08"/>
+<circle cx="60" cy="350" r="120" fill="#f6a06e" opacity="0.10"/>
+<g transform="translate(140,64)"><circle cx="130" cy="118" r="62" fill="#eef7ee"/><circle cx="130" cy="118" r="50" r2="1" fill="none"/><circle cx="130" cy="118" r="44" fill="#e86b3a"/><path d="M130 74a30 30 0 0 1 30 30v8a30 30 0 0 1-30-30z" fill="#e86b3a" opacity=".4"/><path d="M128 78c-8-14-20-14-26-4 6 6 6 12-4 15" fill="none" stroke="#5a9a5f" stroke-width="6" stroke-linecap="round"/></g>
+<rect x="24" y="22" width="90" height="26" rx="13" fill="#e86b3a" opacity="0.9"/>
+<text x="69" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">67CROISSANTS</text>
+<text x="200" y="318" text-anchor="middle" font-size="30" font-weight="700" fill="#1a2b20">Nagpur Oranges</text>
+<text x="200" y="348" text-anchor="middle" font-size="16" font-weight="500" fill="#5a6b5e">67Croissants Select</text>
+</svg>

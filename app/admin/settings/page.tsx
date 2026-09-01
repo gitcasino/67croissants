@@ -16,8 +16,8 @@ export default async function AdminSettingsPage() {
       title: "Store Profile",
       desc: "Storefront identity and business details.",
       fields: [
-        { label: "Store name", value: "FreshMart" },
-        { label: "Domain", value: "freshmart.example.com" },
+        { label: "Store name", value: "67Croissants" },
+        { label: "Domain", value: "67croissants.example.com" },
         { label: "Mode", value: "Demo" },
       ],
     },

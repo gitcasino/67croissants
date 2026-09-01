@@ -45,7 +45,7 @@ export default async function AccountPage() {
           Hello, {user.name.split(" ")[0]}! 👋
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Welcome back to your FreshMart account
+          Welcome back to your 67Croissants account
         </p>
       </div>
 

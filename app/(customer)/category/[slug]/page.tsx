@@ -11,7 +11,7 @@ export async function generateMetadata({
   if (!category) return { title: "Category" };
   return {
     title: `${category.name}`,
-    description: category.description || `Shop ${category.name} at FreshMart.`,
+    description: category.description || `Shop ${category.name} at 67Croissants.`,
   };
 }
 

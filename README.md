@@ -1,8 +1,8 @@
-# 🛒 FRESHMART — Supermarket E-Commerce Platform
+# 🛒 67Croissants — Supermarket E-Commerce Platform
 
 Fresh groceries. Delivered simply.
 
-FRESHMART is a complete, production-ready supermarket e-commerce application built
+67Croissants is a complete, production-ready supermarket e-commerce application built
 with the **Next.js App Router**. It ships with a full customer storefront, a
 personal account area, and a separate admin panel — all backed by a real
 PostgreSQL database via Prisma.
@@ -138,8 +138,8 @@ dev cluster is managed by your own OS user with `trust` auth.
 ### 1. Clone & install
 
 ```bash
-git clone <repo-url> freshmart
-cd freshmart
+git clone <repo-url> 67croissants
+cd 67croissants
 npm install          # runs `prisma generate` via postinstall
 ```
 
@@ -155,7 +155,7 @@ cp .env.example .env
 
 | Variable               | Example value                                                      |
 |------------------------|--------------------------------------------------------------------|
-| `DATABASE_URL`         | `postgresql://freshmart:freshmart_dev_password@localhost:5433/freshmart?schema=public` |
+| `DATABASE_URL`         | `postgresql://croissants67:croissants67_dev_password@localhost:5433/croissants67?schema=public` |
 | `AUTH_SECRET`          | any strong random string (signs session JWTs)                     |
 | `NEXT_PUBLIC_APP_URL`  | `http://localhost:3000`                                           |
 
@@ -177,16 +177,16 @@ Verify it is up:
 pg_isready -h localhost -p 5433        # → accepting connections
 ```
 
-> The database `freshmart` and user `freshmart` (password
-> `freshmart_dev_password`) are pre-created inside `.pgdata`.
+> The database `croissants67` and user `croissants67` (password
+> `croissants67_dev_password`) are pre-created inside `.pgdata`.
 >
 > **First-time-only** (if `.pgdata` does not exist yet):
 > ```bash
-> /usr/lib/postgresql/16/bin/initdb -D .pgdata -A trust -U freshmart
+> /usr/lib/postgresql/16/bin/initdb -D .pgdata -A trust -U croissants67
 > # start as above, then create the role/database:
-> psql -h localhost -p 5433 -U freshmart -d postgres \
->   -c "CREATE ROLE freshmart LOGIN PASSWORD 'freshmart_dev_password' CREATEDB;"
-> psql -h localhost -p 5433 -U freshmart -d postgres -c "CREATE DATABASE freshmart OWNER freshmart;"
+> psql -h localhost -p 5433 -U croissants67 -d postgres \
+>   -c "CREATE ROLE croissants67 LOGIN PASSWORD 'croissants67_dev_password' CREATEDB;"
+> psql -h localhost -p 5433 -U croissants67 -d postgres -c "CREATE DATABASE croissants67 OWNER croissants67;"
 > ```
 
 ### 4. Migrate & seed
@@ -212,8 +212,8 @@ npm run dev            # → http://localhost:3000
 
 | Role   | Email                    | Password     |
 |--------|--------------------------|--------------|
-| Admin  | `admin@freshmart.com`    | `admin123`   |
-| Customer | `customer@freshmart.com` | `customer123` |
+| Admin  | `admin@67croissants.local`    | `admin123`   |
+| Customer | `customer@67croissants.local` | `customer123` |
 
 Admin panel: **http://localhost:3000/admin**
 

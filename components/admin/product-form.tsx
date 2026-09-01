@@ -171,7 +171,7 @@ export function ProductForm({
             <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} placeholder="Short product description..." />
           </Field>
           <Field label="Image URL">
-            <Input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://images.unsplash.com/..." />
+            <Input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="/images/products/your-product.svg" />
           </Field>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Selling price (₹)">

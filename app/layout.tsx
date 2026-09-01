@@ -1,28 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Sora } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const sora = Sora({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: {
-    default: "FreshMart — Fresh groceries. Delivered simply.",
-    template: "%s | FreshMart",
+    default: "67Croissants — Fresh groceries. Delivered simply.",
+    template: "%s | 67Croissants",
   },
   description:
-    "FreshMart — a premium online supermarket delivering fresh groceries, fruits, vegetables, dairy, bakery and household essentials to your doorstep. Same-day delivery. Freshness guaranteed.",
+    "67Croissants — fresh groceries delivered simply across Kollam. Fruits, vegetables, dairy, bakery, meat & seafood and household essentials delivered fresh to your doorstep. Same-day delivery, freshness guaranteed.",
   keywords: [
     "supermarket",
     "grocery",
@@ -30,10 +17,10 @@ export const metadata: Metadata = {
     "fresh vegetables",
     "fruits",
     "delivery",
-    "FreshMart",
+    "67Croissants",
   ],
   openGraph: {
-    title: "FreshMart — Fresh groceries. Delivered simply.",
+    title: "67Croissants — Fresh groceries. Delivered simply.",
     description:
       "Everything you need for your everyday kitchen, delivered fresh to your doorstep.",
     type: "website",
@@ -53,9 +40,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${inter.variable} ${sora.variable} font-sans`}
-      >
+      <body className="font-sans">
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

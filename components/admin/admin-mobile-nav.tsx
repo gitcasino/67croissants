@@ -16,7 +16,7 @@ export function AdminMobileNav() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Store className="h-4 w-4" />
           </span>
-          FreshMart Admin
+          67Croissants Admin
         </button>
         <Link href="/" className="text-sm font-medium text-primary">
           Store
@@ -32,7 +32,7 @@ export function AdminMobileNav() {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Store className="h-4 w-4" />
                 </span>
-                FreshMart Admin
+                67Croissants Admin
               </span>
               <Button variant="ghost" size="iconSm" onClick={() => setOpen(false)}>
                 <X className="h-5 w-5" />

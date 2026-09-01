@@ -35,6 +35,6 @@ export const useWishlistStore = create<WishlistState>()(
       has: (productId) => get().items.some((i) => i.id === productId),
       clear: () => set({ items: [] }),
     }),
-    { name: "freshmart-wishlist" }
+    { name: "67croissants-wishlist" }
   )
 );

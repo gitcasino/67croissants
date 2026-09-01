@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export const metadata = { title: "About FreshMart" };
+export const metadata = { title: "About 67Croissants" };
 
 const VALUES = [
   {
@@ -49,7 +49,7 @@ export default function AboutPage() {
             Fresh groceries, delivered with love.
           </h1>
           <p className="mt-4 text-muted-foreground md:text-lg">
-            FreshMart started with a simple idea: grocery shopping should be fast, easy,
+            67Croissants started with a simple idea: grocery shopping should be fast, easy,
             and always fresh. Today we serve thousands of happy customers with
             farm-to-door delivery of daily essentials and gourmet finds.
           </p>

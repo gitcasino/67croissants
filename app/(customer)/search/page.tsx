@@ -2,7 +2,7 @@ import { ShopClient } from "@/components/shop/shop-client";
 
 export const metadata = {
   title: "Search",
-  description: "Search for the freshest groceries on FreshMart.",
+  description: "Search for the freshest groceries on 67Croissants.",
 };
 
 export default async function SearchPage({

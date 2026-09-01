@@ -85,7 +85,7 @@ export function Navbar({ user }: { user: NavUser | null }) {
         <div className="container flex h-8 items-center justify-between text-xs">
           <span className="hidden items-center gap-1.5 sm:flex">
             <MapPin className="h-3 w-3 text-green-300" />
-            Same-day delivery across Bengaluru
+            Same-day delivery across Kollam
           </span>
           <span className="hidden items-center gap-4 md:flex">
             <span className="text-green-200">Freshness guaranteed</span>

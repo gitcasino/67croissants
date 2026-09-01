@@ -16,7 +16,7 @@ export function Logo({
       </span>
       <span className="flex flex-col leading-none">
         <span className="font-display text-xl font-extrabold tracking-tight text-foreground">
-          Fresh<span className="text-primary">Mart</span>
+          67<span className="text-primary">Croissants</span>
         </span>
         {showTagline && (
           <span className="hidden text-[10px] font-medium uppercase tracking-widest text-muted-foreground sm:block">

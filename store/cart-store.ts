@@ -52,6 +52,6 @@ export const useCartStore = create<CartState>()(
       subtotal: () =>
         get().items.reduce((sum, i) => sum + i.product.price * i.quantity, 0),
     }),
-    { name: "freshmart-cart" }
+    { name: "67croissants-cart" }
   )
 );

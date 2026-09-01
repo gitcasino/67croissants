@@ -4,7 +4,6 @@ import {
   Instagram,
   Twitter,
   Youtube,
-  Mail,
   Phone,
   MapPin,
   ShieldCheck,
@@ -100,15 +99,11 @@ export function Footer() {
           <ul className="mt-4 space-y-3 text-sm text-white/70">
             <li className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-green-400" />
-              1800-123-4567
-            </li>
-            <li className="flex items-center gap-2">
-              <Mail className="h-4 w-4 text-green-400" />
-              support@freshmart.com
+              +91 67676 76767
             </li>
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-green-400" />
-              <span>FreshMart HQ, Indiranagar, Bengaluru, Karnataka 560038</span>
+              <span>67Croissants, 67 Lane, Kollam - 676767</span>
             </li>
           </ul>
         </div>
@@ -131,7 +126,7 @@ export function Footer() {
             </span>
           </div>
           <p className="text-xs text-white/50">
-            © {new Date().getFullYear()} FreshMart. All rights reserved.
+            © {new Date().getFullYear()} 67Croissants. All rights reserved.
           </p>
         </div>
       </div>

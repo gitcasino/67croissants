@@ -6,7 +6,7 @@ import { SectionHeading } from "@/components/home/section-heading";
 export const metadata = {
   title: "Categories",
   description:
-    "Browse all FreshMart categories — fruits, vegetables, dairy, bakery, meat & seafood, beverages, snacks and more.",
+    "Browse all 67Croissants categories — fruits, vegetables, dairy, bakery, meat & seafood, beverages, snacks and more.",
 };
 
 export default async function CategoriesPage() {
