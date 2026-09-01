@@ -131,9 +131,9 @@ types/                  → shared types
 
 ## 🔧 Local Development (recommended setup)
 
-This repo ships with a **user-owned local PostgreSQL cluster** configured at
-`.pgdata/` (gitignored) running on **port 5433**. You don't need root/sudo — the
-dev cluster is managed by your own OS user with `trust` auth.
+This project uses a remote **Neon PostgreSQL** database (see the database section
+below). A local backup cluster may exist in `.pgdata/` (gitignored) but is **not**
+required for the application to run.
 
 ### 1. Clone & install
 
@@ -153,46 +153,39 @@ cp .env.example .env
 
 `.env` variables:
 
-| Variable               | Example value                                                      |
-|------------------------|--------------------------------------------------------------------|
-| `DATABASE_URL`         | `postgresql://croissants67:croissants67_dev_password@localhost:5433/croissants67?schema=public` |
-| `AUTH_SECRET`          | any strong random string (signs session JWTs)                     |
-| `NEXT_PUBLIC_APP_URL`  | `http://localhost:3000`                                           |
+| Variable               | Example value                              |
+|------------------------|--------------------------------------------|
+| `DATABASE_URL`         | `your-neon-pooled-database-url`            |
+| `DIRECT_URL`           | `your-neon-direct-database-url`            |
+| `DATABASE_URL_UNPOOLED`| `your-neon-direct-database-url`            |
+| `AUTH_SECRET`          | any strong random string (signs session JWTs) |
+| `NEXT_PUBLIC_APP_URL`  | `http://localhost:3000`                    |
 
-### 3. Start the local PostgreSQL cluster
+`DATABASE_URL` is the Neon **pooled** connection used by the app; `DIRECT_URL` /
+`DATABASE_URL_UNPOOLED` are the Neon **direct** (unpooled) connections used by
+Prisma CLI operations. Copy `.env.example` and fill in your own Neon credentials —
+never commit real secrets.
 
-The dev cluster lives in `.pgdata/`. After a reboot it won't be running, so start
-it with the bundled `pg_ctl` (this is a **user-owned** instance; system PostgreSQL
-uses a different auth scheme and is not required):
+### 3. Database (Neon PostgreSQL)
+
+This project uses a remote **Neon** PostgreSQL database. No local cluster is
+required for normal operation.
+
+To set up a fresh Neon database and apply the schema:
 
 ```bash
-mkdir -p .pgdata/socket
-/usr/lib/postgresql/16/bin/pg_ctl -D "$(pwd)/.pgdata" -l .pgdata/server.log \
-  -o "-p 5433 -k $(pwd)/.pgdata/socket" start
+npm install
+npx prisma migrate deploy   # applies prisma/migrations to Neon
+npm run db:seed             # tsx prisma/seed.ts   (demo data)
 ```
 
-Verify it is up:
+> A local backup cluster (`.pgdata/`) may remain on disk as a backup; it is not
+> required for the application to run.
+
+### 4. Migrate & seed (alternative)
 
 ```bash
-pg_isready -h localhost -p 5433        # → accepting connections
-```
-
-> The database `croissants67` and user `croissants67` (password
-> `croissants67_dev_password`) are pre-created inside `.pgdata`.
->
-> **First-time-only** (if `.pgdata` does not exist yet):
-> ```bash
-> /usr/lib/postgresql/16/bin/initdb -D .pgdata -A trust -U croissants67
-> # start as above, then create the role/database:
-> psql -h localhost -p 5433 -U croissants67 -d postgres \
->   -c "CREATE ROLE croissants67 LOGIN PASSWORD 'croissants67_dev_password' CREATEDB;"
-> psql -h localhost -p 5433 -U croissants67 -d postgres -c "CREATE DATABASE croissants67 OWNER croissants67;"
-> ```
-
-### 4. Migrate & seed
-
-```bash
-npm run db:migrate     # prisma migrate dev  (creates tables)
+npm run db:migrate     # prisma migrate dev  (creates tables / dev drift)
 npm run db:seed        # tsx prisma/seed.ts   (demo data)
 ```
 
@@ -314,9 +307,10 @@ npm start -- -p 8080
 
 ## 🧰 Troubleshooting
 
-- **PostgreSQL not starting** → ensure `.pgdata/socket` exists and the system
-  `postgresql-16` binaries are installed (`/usr/lib/postgresql/16/bin/pg_ctl`).
-  The dev cluster is user-owned and does **not** need the system `main` cluster.
-- **`prisma` connection errors** → confirm the cluster is running on `5433` and
-  `DATABASE_URL` matches.
+- **`prisma` connection errors** → confirm `DATABASE_URL` (pooled) and
+  `DIRECT_URL`/`DATABASE_URL_UNPOOLED` (direct) in `.env` are your correct Neon
+  connection strings, and that `DATABASE_URL` includes `?sslmode=require`.
+- **Migrations failing over the pooler** → Prisma uses `DIRECT_URL` (the Neon
+  direct/unpooled connection) for migrations via `directUrl` in
+  `prisma/schema.prisma`.
 - **Seeded data missing** → run `npm run db:seed`.
