@@ -1,21 +1,53 @@
-MIT License
+PROPRIETARY SOFTWARE LICENSE
 
-Copyright (c) 2026 Rahul Krishna R
+Copyright (c) 2026 Rahul Krishna R. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This software, including its source code, design, documentation, user interface, and associated assets (collectively, the "Software"), is proprietary to Rahul Krishna R. ("Copyright Holder"), subject to applicable third-party rights and licenses.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. RESTRICTIONS
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Except with the prior express written permission of the Copyright Holder, no person or entity may:
+
+- Copy, reproduce, or redistribute the Software, in whole or in part.
+- Modify, adapt, translate, or create derivative works based on the Software.
+- Publish, distribute, sublicense, sell, lease, or commercially exploit the Software.
+- Incorporate the Software or any substantial portion of it into another product or service.
+- Use, reproduce, or distribute the Software for commercial purposes.
+
+2. ACCESS AND PERMISSION
+
+Public availability of the Software, including on GitHub or another hosting platform, does not grant permission to copy, modify, distribute, or commercially exploit it.
+
+Viewing the repository through the hosting platform's ordinary interface is subject to that platform's applicable terms. No additional rights to the Software are granted by this license.
+
+Any permission to use, modify, reproduce, or distribute the Software must be obtained through a separate written authorization from the Copyright Holder.
+
+3. OWNERSHIP AND INTELLECTUAL PROPERTY
+
+All rights, title, and interest in the Software owned by the Copyright Holder, including applicable copyright and other intellectual property rights, are reserved by the Copyright Holder.
+
+Nothing in this license transfers ownership of the Software to any other person or entity.
+
+4. THIRD-PARTY COMPONENTS
+
+The Software may contain or depend on third-party libraries, frameworks, packages, fonts, images, or other materials. Those components remain subject to their respective copyright notices, licenses, and terms.
+
+This license does not override third-party licenses or claim ownership of materials that the Copyright Holder does not own. Users must comply with the applicable terms governing those components.
+
+5. NO WARRANTY
+
+To the maximum extent permitted by applicable law, the Software is provided "AS IS", without warranties or conditions of any kind, whether express or implied, including warranties of merchantability, fitness for a particular purpose, and non-infringement.
+
+6. LIMITATION OF LIABILITY
+
+To the maximum extent permitted by applicable law, the Copyright Holder shall not be liable for any claim, damages, or other liability arising from the use of, inability to use, or distribution of the Software.
+
+7. PERMISSIONS AND LICENSING INQUIRIES
+
+Requests for a separate license or written permission to use, modify, reproduce, distribute, or commercially exploit the Software must be directed to the Copyright Holder through contact information published in the repository or on the associated website.
+
+8. ALL RIGHTS RESERVED
+
+All rights not expressly granted in writing by the Copyright Holder are reserved.
+
+Unauthorized use of the Software may constitute copyright infringement and may result in legal action where permitted by applicable law.
