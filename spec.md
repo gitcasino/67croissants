@@ -5,7 +5,7 @@
 | **Document** | `spec.md` |
 | **Status** | Living specification derived from the repository as of the documentation overhaul |
 | **Scope** | Application code, data model, APIs, auth, seed, deployment, and operations present in this repo |
-| **Assumptions** | Local `.env` targets a Neon PostgreSQL database; `prisma migrate status` reports schema up to date; no CI workflows or automated tests exist in-repo |
+| **Assumptions** | Local `.env` targets a Neon PostgreSQL database; production is deployed at `https://67croissants.vercel.app/`; `prisma migrate status` reports schema up to date; no CI workflows or automated tests exist in-repo |
 | **Related** | [README.md](./README.md) · [LICENSE](./LICENSE) · `prisma/schema.prisma` |
 
 **Legend for implementation status**
@@ -45,7 +45,7 @@ This specification records the **actual** behavior of 67Croissants so engineers 
 1. Production/demo hosting is expected to use Neon PostgreSQL (schema `directUrl` → `DIRECT_URL`).
 2. Repository origin is `https://github.com/gitcasino/67croissants.git` (account identity is independent of copyright holder **Rahul Krishna R.**).
 3. Working tree `.env` was present during audit; secrets are never recorded here.
-4. Database target during audit: PostgreSQL on Neon (`neondb`), migration `20260831144911_init` applied, **0 rows in all application tables**.
+4. Database target during audit: PostgreSQL on Neon (`neondb`), migration `20260831144911_init` applied, **0 rows in all application tables** at audit start; additive demo seed applied later (see §17 acceptance criteria, 2026-11-01).
 
 ---
 
@@ -91,7 +91,7 @@ This specification records the **actual** behavior of 67Croissants so engineers 
 | Admin settings persistence | **Not implemented** (static UI) | `app/admin/settings/page.tsx` |
 | Automated tests | **Not implemented** | no test script/runner in `package.json` |
 | CI workflows | **Not implemented** | no `.github/workflows` |
-| Seed idempotent catalog + env-gated demo | Implemented & verified (script + empty DB ready) | `prisma/seed.ts` |
+| Seed idempotent catalog + env-gated demo | Implemented & verified (script + seed executed on Neon 2026-11-01, idempotent re-run stable) | `prisma/seed.ts` |
 | Seed wipe-all `deleteMany` of production data | **Removed** in favor of upserts | previous destructive path replaced |
 
 ### 3.1 Known functional defects (from code audit)
@@ -477,13 +477,15 @@ At audit time all counts were **0** (empty application tables on Neon). Classifi
 
 ### 13.1 Environment variables
 
-See README table. Required at runtime: `DATABASE_URL`, `AUTH_SECRET`; `DIRECT_URL` required for CLI migrate; `NEXT_PUBLIC_APP_URL` required for absolute URL helpers in production.
+See README table. Required at runtime: `DATABASE_URL`, `AUTH_SECRET`; `DIRECT_URL` required for CLI migrate; `NEXT_PUBLIC_APP_URL` required for absolute URL helpers (production: `https://67croissants.vercel.app`; local: `http://localhost:3000`).
 
 ### 13.2 Deployment
 
+- **Production URL:** `https://67croissants.vercel.app/`
 - **Target:** Vercel (or any Node host running `next build` + `next start`)
 - **Build:** `npm run build` (postinstall `prisma generate`)
 - **Migrations:** manual/CI `prisma migrate deploy` — not automatic on Vercel
+- **`NEXT_PUBLIC_APP_URL`:** production `https://67croissants.vercel.app` · local `http://localhost:3000`
 - **Environment split:** dev/staging/prod Neon branches each with own URL + `AUTH_SECRET`
 - **Config files present:** `next.config.js`, `tsconfig.json`, `.eslintrc.json`, `tailwind.config.ts`
 - **Config files absent:** `vercel.json`, Dockerfile, CI workflows
@@ -606,20 +608,20 @@ The current codebase is acceptable as a **demo / portfolio / staging** system wh
 ### 19.1 Local development
 
 ```bash
-git clone … && cd 67croissants
+# from an authorized maintainer checkout of this private repository
 npm install
-cp .env.example .env   # fill Neon + AUTH_SECRET
+cp .env.example .env   # fill Neon + AUTH_SECRET; NEXT_PUBLIC_APP_URL=http://localhost:3000
 npx prisma migrate deploy
-SEED_DEMO_ADMIN=true npm run db:seed
-npm run dev
+SEED_DEMO_ADMIN=true npm run db:seed   # local admin fixture only — never production
+npm run dev            # http://localhost:3000
 ```
 
 ### 19.2 Deploy application
 
-1. Set env vars on host (pooled URL, direct URL, AUTH_SECRET, NEXT_PUBLIC_APP_URL).
+1. Set env vars on host (pooled URL, direct URL, AUTH_SECRET, `NEXT_PUBLIC_APP_URL=https://67croissants.vercel.app` for production).
 2. `npx prisma migrate deploy` from trusted environment.
 3. Build/deploy Next app.
-4. Smoke test login + product browse.
+4. Smoke test login + product browse on the live URL.
 
 ### 19.3 Database migration (schema change)
 
