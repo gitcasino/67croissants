@@ -66,7 +66,13 @@ export default function WishlistPage() {
                 href={`/product/${item.slug}`}
                 className="relative aspect-square w-full overflow-hidden bg-muted"
               >
-                <ProductImage src={item.image} alt={item.name} fill className="object-cover" />
+                <ProductImage
+                  src={item.image}
+                  alt={item.name}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                  className="object-cover"
+                />
               </Link>
               <div className="flex flex-1 flex-col gap-1 p-3">
                 <Link href={`/product/${item.slug}`} className="hover:text-primary">

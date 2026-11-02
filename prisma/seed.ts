@@ -12,8 +12,10 @@
  *     SEED_DEMO_ADMIN=true  → upsert the development admin account
  *                             admin@67croissants.local / admin123.
  *                             NEVER set this on a production database.
- * - Local assets only: product/category/offer images point at /images/... SVGs
- *   shipped in this repository (no external CDN dependency).
+ * - Local assets only: product/category images point at /images/... files
+ *   shipped in this repository (optimized WebP photos where a verified
+ *   product photo exists, otherwise the original SVG illustration fallback —
+ *   no external CDN dependency).
  * - Never inserts plaintext passwords; always bcrypt-hashes.
  * - Never grants ADMIN via public registration paths (registration API always
  *   creates CUSTOMER users).
@@ -28,6 +30,7 @@ import {
   DeliveryOption,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { PRODUCT_IMAGES } from "./product-images";
 import { createHash } from "crypto";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
@@ -343,6 +346,12 @@ const products: SeedProduct[] = [
   { name: "Vim Dishwash Liquid Gel", slug: "vim-dishwash", brand: "Vim", category: "household", unit: "750 ml", price: 110, mrp: 125, rating: 4.5, ratingCount: 1350, desc: "Powerful degreaser for sparkling clean dishes.", image: img("vim-dishwash"), popular: true },
   { name: "Godrej Mamachitale Dishwash Bar", slug: "godrej-dishwash-bar", brand: "Godrej", category: "household", unit: "300 g x 4", price: 46, mrp: 52, rating: 4.4, ratingCount: 950, desc: "Effective dishwashing bars at a great price.", image: img("godrej-dishwash-bar") },
 ];
+
+// Prefer license-verified photography for products that have one; everything
+// else keeps the deliberate illustration fallback defined above.
+for (const p of products) {
+  p.image = PRODUCT_IMAGES[p.slug] ?? p.image;
+}
 
 type SeedCoupon = {
   code: string;
@@ -925,7 +934,9 @@ async function seedDemoOrders() {
         total: true,
         paymentMethod: true,
         paymentStatus: true,
-        payments: { select: { id: true } },
+        couponCode: true,
+        couponDiscount: true,
+        payments: { select: { id: true, metadata: true } },
       },
     });
     const missingPay = demoOrderRows.filter((o) => o.payments.length === 0);
@@ -949,12 +960,59 @@ async function seedDemoOrders() {
           status: order.paymentStatus === "PENDING" ? "SUCCESS" : order.paymentStatus,
           transactionId: canonicalTxn,
           provider: "67croissants-demo",
+          metadata: { demo: true, source: "seed", method: order.paymentMethod },
         },
       });
       backfilled++;
     }
+
+    // Demo payments created before metadata was introduced carry a null
+    // metadata payload. Fill it in (only where missing — never overwrite).
+    let metaFilled = 0;
+    for (const order of demoOrderRows) {
+      for (const p of order.payments) {
+        if (p.metadata != null) continue;
+        await prisma.payment.update({
+          where: { id: p.id },
+          data: {
+            metadata: { demo: true, source: "seed", method: order.paymentMethod },
+          },
+        });
+        metaFilled++;
+      }
+    }
+
+    // CouponUsage rows for seeded orders that applied FRESH10 (mirrors
+    // real checkout, which always records usage inside its transaction).
+    let usageBackfilled = 0;
+    for (const order of demoOrderRows) {
+      if (!order.couponCode || order.couponDiscount <= 0) continue;
+      const existingUsage = await prisma.couponUsage.findUnique({
+        where: { orderId: order.id },
+        select: { id: true },
+      });
+      if (existingUsage) continue;
+      const coupon = await prisma.coupon.findUnique({
+        where: { code: order.couponCode },
+        select: { id: true },
+      });
+      if (!coupon) continue;
+      await prisma.couponUsage.create({
+        data: {
+          couponId: coupon.id,
+          userId: order.userId,
+          orderId: order.id,
+          discount: order.couponDiscount,
+        },
+      });
+      usageBackfilled++;
+    }
+    await syncDemoCouponCounts();
+
     console.log(
-      `  demo orders already present (${demoOrderRows.length}); payments backfilled=${backfilled}`
+      `  demo orders already present (${demoOrderRows.length}); ` +
+        `payments backfilled=${backfilled}, metadata filled=${metaFilled}, ` +
+        `coupon usages backfilled=${usageBackfilled}`
     );
     return;
   }
@@ -1055,6 +1113,33 @@ async function seedDemoOrders() {
     });
     createdOrders++;
 
+    // Mirror real checkout: record coupon usage + bump usedCount when the
+    // order applied a coupon (orderId is unique — re-runs stay idempotent).
+    if (couponCode) {
+      const couponRow = await prisma.coupon.findUnique({
+        where: { code: couponCode },
+        select: { id: true },
+      });
+      const usageExists = await prisma.couponUsage.findUnique({
+        where: { orderId: order.id },
+        select: { id: true },
+      });
+      if (couponRow && !usageExists) {
+        await prisma.couponUsage.create({
+          data: {
+            couponId: couponRow.id,
+            userId: user.id,
+            orderId: order.id,
+            discount,
+          },
+        });
+        await prisma.coupon.update({
+          where: { id: couponRow.id },
+          data: { usedCount: { increment: 1 } },
+        });
+      }
+    }
+
     const paymentExists = await prisma.payment.findFirst({
       where: { OR: [{ orderId: order.id }, { transactionId: txnId }] },
       select: { id: true },
@@ -1069,6 +1154,7 @@ async function seedDemoOrders() {
           status: paymentStatus,
           transactionId: txnId,
           provider: "67croissants-demo",
+          metadata: { demo: true, source: "seed", method: paymentMethod },
         },
       });
       createdPayments++;
@@ -1079,9 +1165,35 @@ async function seedDemoOrders() {
     }
   }
 
+  await syncDemoCouponCounts();
+
   console.log(
     `  demo orders complete: created=${createdOrders}, skipped_existing=${skippedOrders}, payments_created=${createdPayments}`
   );
+}
+
+/**
+ * Align each demo Coupon.usedCount with the number of CouponUsage rows.
+ * The app only increments usedCount when it creates a usage row, so the
+ * count of rows is the source of truth; this repairs drift (e.g. after
+ * backfilling usages for previously seeded orders).
+ */
+async function syncDemoCouponCounts() {
+  for (const c of coupons) {
+    const row = await prisma.coupon.findUnique({
+      where: { code: c.code },
+      select: { id: true, usedCount: true },
+    });
+    if (!row) continue;
+    const n = await prisma.couponUsage.count({ where: { couponId: row.id } });
+    if (row.usedCount !== n) {
+      await prisma.coupon.update({
+        where: { id: row.id },
+        data: { usedCount: n },
+      });
+      console.log(`  synced coupon ${c.code}.usedCount -> ${n}`);
+    }
+  }
 }
 
 async function main() {

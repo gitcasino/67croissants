@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { OrderStatusUpdater } from "@/components/admin/order-status-updater";
 import { ProductImage } from "@/components/products/product-image";
-import { statusBadge, paymentBadge } from "@/lib/order-status";
+import { PaymentRecord, NoPaymentRecord } from "@/components/orders/payment-record";
+import { statusBadge } from "@/lib/order-status";
 import { formatINR, formatDate, formatDateTime } from "@/lib/utils";
 
 export const metadata = { title: "Order | Admin" };
@@ -17,7 +18,12 @@ export default async function AdminOrderDetailPage({ params }: { params: { id: s
 
   const order = await prisma.order.findUnique({
     where: { id: params.id },
-    include: { items: true, address: true, payments: true, user: true },
+    include: {
+      items: true,
+      address: true,
+      user: true,
+      payments: { orderBy: { createdAt: "desc" }, take: 1 },
+    },
   });
   if (!order) notFound();
 
@@ -46,7 +52,7 @@ export default async function AdminOrderDetailPage({ params }: { params: { id: s
               {order.items.map((item) => (
                 <div key={item.id} className="flex items-center gap-4 py-3">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    <ProductImage src={item.image} alt={item.name} fill className="object-cover" />
+                    <ProductImage src={item.image} alt={item.name} fill sizes="56px" className="object-cover" />
                   </div>
                   <div className="flex-1">
                     <p className="font-medium">{item.name}</p>
@@ -93,10 +99,11 @@ export default async function AdminOrderDetailPage({ params }: { params: { id: s
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <CreditCard className="h-5 w-5 text-primary" />Payment
             </h2>
-            <div className="mt-3 space-y-2 text-sm">
-              <Row label="Method" value={order.paymentMethod} />
-              <Row label="Status" value={paymentBadge(order.paymentStatus)} />
-            </div>
+            {order.payments[0] ? (
+              <PaymentRecord payment={order.payments[0]} orderTotal={order.total} />
+            ) : (
+              <NoPaymentRecord />
+            )}
             <div className="mt-4 space-y-2 border-t pt-3 text-sm">
               <Row label="Subtotal" value={formatINR(order.subTotal)} />
               {order.discount > 0 && <Row label="Discount" value={`- ${formatINR(order.discount)}`} />}

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { ChevronLeft, MapPin, Package, CreditCard, Printer } from "lucide-react";
+import { ChevronLeft, MapPin, Package, CreditCard } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { OrderTimeline } from "@/components/orders/order-timeline";
 import { ProductImage } from "@/components/products/product-image";
-import { statusBadge, paymentBadge } from "@/lib/order-status";
+import { PaymentRecord, NoPaymentRecord } from "@/components/orders/payment-record";
+import { PrintButton } from "@/components/orders/print-button";
+import { statusBadge } from "@/lib/order-status";
 import { formatINR, formatDate, formatDateTime } from "@/lib/utils";
 
 export const metadata = { title: "Order Details" };
@@ -25,7 +26,7 @@ export default async function OrderDetailPage({
     include: {
       items: true,
       address: true,
-      payments: true,
+      payments: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
 
@@ -51,9 +52,7 @@ export default async function OrderDetailPage({
           <Badge variant={statusBadge(order.status).variant}>
             {statusBadge(order.status).label}
           </Badge>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" />
-          </Button>
+          <PrintButton />
         </div>
       </div>
 
@@ -119,10 +118,11 @@ export default async function OrderDetailPage({
               <CreditCard className="h-5 w-5 text-primary" />
               Payment
             </h2>
-            <div className="mt-3 space-y-2 text-sm">
-              <Row label="Method" value={order.paymentMethod} />
-              <Row label="Status" value={paymentBadge(order.paymentStatus)} />
-            </div>
+            {order.payments[0] ? (
+              <PaymentRecord payment={order.payments[0]} orderTotal={order.total} />
+            ) : (
+              <NoPaymentRecord />
+            )}
           </div>
 
           <div className="rounded-2xl border bg-card p-6">

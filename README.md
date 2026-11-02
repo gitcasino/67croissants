@@ -81,7 +81,7 @@ Do not treat stored payment rows as real money movement. A production gateway wo
 
 - Zod validation on mutating APIs
 - Responsive UI with mobile navigation; loading/error/empty states; toasts
-- Local SVG assets under `public/images/`
+- Local product photography: 62/74 products use license-verified 800×800 WebP photos from Wikimedia Commons (credits and license policy in `IMAGERY.md`); the rest keep SVG illustration fallbacks. Category/offer assets are local SVGs under `public/images/`
 
 ---
 

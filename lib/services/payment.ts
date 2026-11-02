@@ -50,6 +50,21 @@ export async function processPayment(
 
   const status: PaymentStatus = success ? "SUCCESS" : "FAILED";
 
+  // Metadata is stored on the Payment row for audit. Demo payments are
+  // clearly labelled so they can never be mistaken for real captures.
+  const metadata: {
+    method: PaymentMethod;
+    demo: true;
+    failureReason?: string;
+  } = {
+    method: input.method,
+    demo: true,
+  };
+  if (!success) {
+    metadata.failureReason =
+      input.method === "UPI" ? "upi_declined_demo" : "card_declined_demo";
+  }
+
   await prisma.payment.create({
     data: {
       orderId: input.orderId,
@@ -59,7 +74,7 @@ export async function processPayment(
       status,
       transactionId,
       provider: "67croissants-demo",
-      metadata: { method: input.method, demo: true },
+      metadata,
     },
   });
 

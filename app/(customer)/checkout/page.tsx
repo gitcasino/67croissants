@@ -449,7 +449,7 @@ export default function CheckoutPage() {
                   {items.map((item) => (
                     <div key={item.product.id} className="flex items-center gap-3">
                       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                        <ProductImage src={item.product.image} alt={item.product.name} fill className="object-cover" />
+                        <ProductImage src={item.product.image} alt={item.product.name} fill sizes="56px" className="object-cover" />
                       </div>
                       <div className="flex-1">
                         <p className="text-sm font-semibold">{item.product.name}</p>

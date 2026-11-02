@@ -167,7 +167,7 @@ export default function AdminProductsPage() {
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-                          <ProductImage src={p.image} alt={p.name} fill className="object-cover" />
+                          <ProductImage src={p.image} alt={p.name} fill sizes="40px" className="object-cover" />
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-medium">{p.name}</p>

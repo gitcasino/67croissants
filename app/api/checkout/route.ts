@@ -31,14 +31,21 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Enter a valid UPI ID" }, { status: 400 });
       }
     }
+    let cardNumber: string | undefined;
     if (paymentMethod === "CARD") {
-      const card = cardSchema.safeParse(body);
+      // Users type card numbers with spaces; normalize before validating.
+      const normalized = {
+        ...body,
+        number: String(body.number ?? "").replace(/\s/g, ""),
+      };
+      const card = cardSchema.safeParse(normalized);
       if (!card.success) {
         return NextResponse.json(
           { error: card.error.issues[0]?.message || "Enter valid card details" },
           { status: 400 }
         );
       }
+      cardNumber = card.data.number;
     }
 
     let order;
@@ -54,7 +61,7 @@ export async function POST(req: Request) {
       paymentMethod === "UPI"
         ? { upiId: body.upiId }
         : paymentMethod === "CARD"
-        ? { cardNumber: body.cardNumber.replace(/\s/g, "") }
+        ? { cardNumber }
         : {};
 
     const paymentResult = await processPayment(
@@ -68,13 +75,34 @@ export async function POST(req: Request) {
     );
 
     if (!paymentResult.success && paymentMethod !== "COD") {
-      // Payment failed — mark order as failed/needs payment, restore handled separately
-      await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          paymentStatus: PaymentStatus.FAILED,
-          status: OrderStatus.CANCELLED,
-        },
+      // Payment failed: cancel the order, restore the stock that
+      // createOrderFromCart decremented, and release any coupon usage so
+      // the customer can retry with the same coupon.
+      await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            paymentStatus: PaymentStatus.FAILED,
+            status: OrderStatus.CANCELLED,
+          },
+        });
+        for (const item of order.items) {
+          await tx.inventory.updateMany({
+            where: { productId: item.productId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+        const usage = await tx.couponUsage.findUnique({
+          where: { orderId: order.id },
+          select: { id: true, couponId: true },
+        });
+        if (usage) {
+          await tx.couponUsage.delete({ where: { id: usage.id } });
+          await tx.coupon.update({
+            where: { id: usage.couponId },
+            data: { usedCount: { decrement: 1 } },
+          });
+        }
       });
       return NextResponse.json(
         {

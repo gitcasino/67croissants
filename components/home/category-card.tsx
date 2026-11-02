@@ -25,6 +25,9 @@ export function CategoryCard({
         <ProductImage
           src={image}
           alt={category.name}
+          width={96}
+          height={96}
+          sizes="96px"
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
         />
       </div>

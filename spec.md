@@ -103,11 +103,12 @@ This specification records the **actual** behavior of 67Croissants so engineers 
 5. Reports “Top Categories by Revenue” aggregates **products**, not categories; coupon table may show raw IDs depending on join.
 6. Reports revenue series includes cancelled orders (noted in UI subtitle).
 7. Order PATCH accepts any status transition; cancel does not restore stock or adjust payment status.
-8. Failed non-COD payment marks order cancelled **after** stock was already decremented; stock is not restored in that path.
+8. ~~Failed non-COD payment marks order cancelled **after** stock was already decremented; stock is not restored in that path.~~ **Resolved:** the checkout failure path now restores stock and releases coupon usage in the same transaction as the cancel (`app/api/checkout/route.ts`); the Payment row records `metadata.failureReason`.
 9. Delivery agent cannot be cleared once set via API (`deliveryAgent || undefined`).
 10. Admin Settings page values are hardcoded and can drift from `lib/services/orders.ts` constants.
 11. No global `middleware.ts` — every new admin handler must remember `requireAdmin`.
 12. Unbounded list endpoints (products/categories/coupons/offers/customers) and full-table report scans.
+13. ~~Customer order detail page rendered only its shell in **production builds**: the print control passed `onClick={() => window.print()}` from the Server Component into `Button`/Radix `Slot` (a client boundary), which Next rejects during flight serialization (digest `2502386264`, reproduced at `HEAD` `5eae2d8`; dev mode tolerated it, masking the defect).~~ **Resolved:** print control extracted to `components/orders/print-button.tsx` (`"use client"`); prod build verified to render full order + payment content.
 
 ---
 
@@ -145,7 +146,7 @@ Status labels refer to §3.
 | FR-ORD-04 | Delivery fee: free if (subtotal − coupon) ≥ 499 else STANDARD 39 / EXPRESS 79 / SCHEDULED 29 | Implemented |
 | FR-ORD-05 | Tax = 5% of (subtotal − coupon), rounded to 2 dp | Implemented |
 | FR-ORD-06 | Single transaction: conditional stock decrement, order + items, couponUsage + usedCount++, clear cart | Implemented |
-| FR-ORD-07 | Payment after order creation; demo provider; failure → paymentStatus FAILED + status CANCELLED (non-COD) | Implemented (gap: no stock restore) |
+| FR-ORD-07 | Payment after order creation; demo provider; failure → paymentStatus FAILED + status CANCELLED (non-COD) **and stock restored + coupon usage released**; failure reason stored in `Payment.metadata.failureReason` | Implemented |
 | FR-ORD-08 | Customer order list and detail scoped to `userId` | Implemented |
 | FR-ORD-09 | Order number unique (`FM-…`) via `generateOrderNumber()` | Implemented |
 
@@ -204,7 +205,7 @@ Status labels refer to §3.
 | **Performance — indexes** | Email, slug, status, FK indexes in migration | Implemented |
 | **Performance — pagination** | Admin orders paginated (20/page) | Implemented |
 | **Performance — unbounded lists** | Admin product/category/coupon/offer/customer lists | Partial |
-| **Performance — images** | Local SVGs + `next/image` with fallback | Implemented |
+| **Performance — images** | Local 800×800 WebP photos (license-verified, §12.4) + SVG fallback + `next/image` with `onError` placeholder | Implemented |
 | **Accessibility — semantic UI** | Radix primitives, labels in forms | Partial (not audited with a11y tools) |
 | **Observability — logging** | `console.error` on API catch; Prisma error logs | Partial |
 | **Observability — metrics/tracing** | — | Not implemented (proposed) |
@@ -273,7 +274,8 @@ sequenceDiagram
   API->>P: processPayment(demo)
   P->>DB: insert Payment
   alt payment failed and not COD
-    API->>DB: order → CANCELLED / FAILED
+    API->>DB: $transaction (order → CANCELLED / FAILED, restore stock, release coupon usage)
+    P->>DB: Payment (status FAILED, metadata.failureReason)
     API-->>C: 402
   else success
     API->>DB: paymentStatus SUCCESS
@@ -321,7 +323,7 @@ Runtime: Node.js 20.x. Database: PostgreSQL (Neon). Hosting target: Vercel-compa
 | Wishlist / WishlistItem | Server wishlist | same pattern |
 | Order | Purchase header | `orderNumber` unique; FK user/address RESTRICT |
 | OrderItem | Line snapshot | FK order CASCADE; FK product RESTRICT |
-| Payment | Payment record | `transactionId` unique; FK order CASCADE; FK user RESTRICT |
+| Payment | Payment record | `transactionId` unique; FK order CASCADE; FK user RESTRICT; `metadata` JSON carries `{demo:true, source, method[, failureReason]}` |
 | Coupon | Promo | `code` unique |
 | CouponUsage | Redeem log | `orderId` unique |
 | Offer | Campaign | optional FK coupon SET NULL |
@@ -444,11 +446,13 @@ Base: same-origin `app/api`. Auth via session cookie unless noted. Errors: JSON 
 | Aspect | Behavior |
 |--------|----------|
 | Idempotency | Fixed `seed_*` IDs + upserts on natural keys |
-| Images | Local `/images/...` only |
+| Images | Local `/images/...` only: license-verified WebP photos via `prisma/product-images.ts` when available, else the original SVG illustration fallback (see §12.4) |
 | Passwords | bcrypt only |
 | Demo data gate | `SEED_DEMO_DATA` (auto-true only if 0 users) |
 | Admin gate | `SEED_DEMO_ADMIN=true` required |
-| Orders | Created only if `order.count() === 0` when demo data enabled |
+| Orders | Created only if demo order numbers are absent (fast-path otherwise) |
+| Payments | One row per demo order; `provider=67croissants-demo`; `metadata={demo:true, source:"seed", method}`; amounts equal `Order.total`; re-run fills `metadata` only where NULL |
+| Coupon usage | One `CouponUsage` per coupon-bearing demo order (`orderId` unique); `Coupon.usedCount` re-synced to the usage count |
 | Destructive wipe | **Not used** (no blanket `deleteMany` of catalog/users) |
 
 ### 12.3 Backup & restore
@@ -460,7 +464,37 @@ Base: same-origin `app/api`. Auth via session cookie unless noted. Errors: JSON 
 | Restore | Platform restore or `pg_dump`/`pg_restore` (runbook §19) |
 | Retention of PII | No automated purge job (proposed: policy for abandoned accounts) |
 
-### 12.4 Data classification for operations (audit snapshot)
+### 12.4 Product imagery assets & licensing
+
+| Aspect | Detail |
+|--------|--------|
+| Source | Wikimedia Commons API only (images served from the stable `thumb.wikimedia.org` CDN, then downloaded to local `public/images/products/`) |
+| License policy | **Allowed:** CC0, Public domain / PD mark, CC BY (attribution kept in `IMAGERY.md`). **Excluded by policy:** CC BY-SA (ShareAlike), ND (NoDerivatives), NC (NonCommercial) |
+| Coverage | 74 active products: **62 license-verified photographs**, **12 deliberate SVG illustration fallbacks** |
+| Candidate review | 381 candidates fetched across all 74 products, every one with license/author metadata; each product reviewed visually via contact sheets; **no source file used for more than one product** |
+| Mapping | `prisma/product-images.ts` (slug → local WebP path), applied by the seed; products absent from the map keep their original `/images/products/<slug>.svg` illustration |
+| Processing | 800×800 square center-crop, EXIF-orient, uniform grade → WebP q75 (62 files, ~4.0 MB total, avg ~65 KB); served through `next/image` |
+| Credits | `IMAGERY.md` — **required attribution for the 24 CC BY picks**; keep this file with the repo |
+| Placeholder fix | `ProductImage` `onError` still falls back to `/images/fallback-product.svg`; SVG paths bypass the optimizer (Next renders them unoptimized), WebP paths are optimized |
+
+**Deliberate fallbacks (12)** — no eligible license-clean photo of the actual product:
+
+| Slug | Reason |
+|------|--------|
+| `aashirvaad-atta` | Only vintage wrong-brand flour sacks / warehouse photos |
+| `bananas-elakkai` | Single candidate: early-20th-century archival loading photo |
+| `button-mushrooms` | Only 1904 cultivation engravings |
+| `chana-dal` | Candidates were rasgulla and a masoor-dal meal — wrong product |
+| `countryside-curd` | Single candidate: lifestyle breakfast shot, not the product |
+| `haldiram-bhujia` | Single candidate: festive snack platter, not bhujia |
+| `kissan-ketchup` | Candidates show Heinz bottles (wrong brand) |
+| `lizol-floor-cleaner` | Wrong-brand car-care / water-treatment cleaning shots |
+| `moong-dal` | Whole green mung + sprouts — not split moong dal |
+| `parle-g-biscuits` | Generic tea biscuits; none identifiable as Parle-G |
+| `rohu-fish` | Single candidate: scientific illustration plate |
+| `silver-onion` | Ceramic figurine / faience artwork, not produce |
+
+### 12.5 Data classification for operations (audit snapshot)
 
 At audit time all counts were **0** (empty application tables on Neon). Classification for future resets:
 
@@ -549,19 +583,20 @@ flowchart LR
 Collected from §3.1 and architecture review:
 
 1. Admin Settings not persisted.
-2. Order state machine unconstrained; cancel side effects incomplete (stock, payment, coupon).
-3. Payment failure stock leak (decrement without restore).
+2. Order state machine unconstrained; **admin** cancel side effects still incomplete (admin PATCH cancel does not restore stock, release coupon, or adjust payment status — the customer payment-failure path does).
+3. ~~Payment failure stock leak (decrement without restore).~~ Resolved for the checkout failure path (see §3.1 item 8).
 4. Product form SKU edit UX bug; dead inventory edit deep-link.
 5. Reports accuracy/labeling issues; cancelled orders in revenue.
 6. Unbounded admin queries; Node-side 12-month aggregation.
 7. No tests/CI; no middleware auth layer.
 8. Delivery agent free-text; agent not clearable via API.
 9. Offer admin API cannot set banner/coupon/targeting though schema supports it.
-10. Dual coupon usage counters (`usedCount` vs `_count.usages`) must stay in sync.
+10. Dual coupon usage counters (`usedCount` vs `_count.usages`): real checkout keeps them in sync in one transaction; the seed re-syncs `usedCount` from usage rows (`syncDemoCouponCounts`).
 11. `DiscountPct` stored and also derivable from mrp/price — dual source of truth.
 12. Float money columns (`DOUBLE PRECISION`) rather than fixed-point numeric.
 13. No inventory reservation between cart and checkout (race until transaction).
 14. Email uniqueness case handling: register lowercases; login lowercases — seed uses lowercase consistently.
+15. Product imagery: 12 of 74 products keep the generic SVG illustration (no license-clean photo of the actual product found — §12.4); `IMAGERY.md` attribution for the 24 CC BY sources must travel with any fork/mirror of the repo.
 
 ---
 
@@ -576,6 +611,7 @@ The current codebase is acceptable as a **demo / portfolio / staging** system wh
 - [x] README and this spec match implemented APIs and stack versions
 - [x] No secrets committed
 - [x] Seed does not create admin without explicit flag
+- [x] Product imagery: 62/74 active products serve license-verified local WebP (`IMAGERY.md` attribution; 12 deliberate SVG fallbacks — §12.4)
 - [x] Additive demo seed executed on Neon `neondb` with `SEED_DEMO_DATA=true`, `SEED_DEMO_ADMIN=false` (2026-11-01); idempotent re-run verified (counts + stable IDs unchanged)
 - [ ] Checkout happy path manually verified against a seeded DB *(still pending manual QA)*
 - [ ] Admin fulfilment path manually verified *(still pending manual QA)*
@@ -588,8 +624,8 @@ The current codebase is acceptable as a **demo / portfolio / staging** system wh
 
 | Priority | Item | Rationale |
 |----------|------|-----------|
-| P0 | Fix payment-failure stock restore / compensate cancel | Data integrity |
 | P0 | Enforce order status transitions | Correct fulfilment |
+| P0 | Admin cancel: restore stock / release coupon / reconcile payment | Data integrity |
 | P0 | Production admin bootstrap runbook (no known password) | Security |
 | P1 | Automated tests + CI workflow | Regression safety |
 | P1 | Rate limiting on auth/checkout | Abuse prevention |

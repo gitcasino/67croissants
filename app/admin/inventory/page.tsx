@@ -63,7 +63,7 @@ export default async function AdminInventoryPage() {
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-                          <ProductImage src={inv.product.image} alt={inv.product.name} fill className="object-cover" />
+                          <ProductImage src={inv.product.image} alt={inv.product.name} fill sizes="40px" className="object-cover" />
                         </div>
                         <span className="font-medium">{inv.product.name}</span>
                       </div>
