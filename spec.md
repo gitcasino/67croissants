@@ -134,7 +134,7 @@ Idempotency:
 - `Order.idempotencyKey` is optional and unique.
 - Clients may send `idempotencyKey` in the JSON body or an `Idempotency-Key` header.
 - Duplicate requests return the original successful order; in-progress duplicates return `409`.
-- The migration adding this column is committed but **not applied** to the configured live database as of this document.
+- The migration adding this column was applied to the configured live database on 2026-12-11.
 
 Shipping and tax:
 
@@ -194,7 +194,7 @@ Key relationships and constraints:
 Migrations:
 
 - `20260831144911_init`
-- `20261211000000_add_order_idempotency` (pending on the configured database)
+- `20261211000000_add_order_idempotency` (applied 2026-12-11)
 
 ---
 
@@ -252,7 +252,7 @@ Verification on 2026-12-11:
 
 Not verified:
 
-- Full checkout against the configured database (requires applying the pending migration and writing data)
+- Full checkout against the configured database (migration is applied, but no end-to-end order was written)
 - End-to-end browser flows, concurrency, load, and backup/restore drills
 
 ---
@@ -275,5 +275,5 @@ Not verified:
 - Per-instance in-memory rate limiting only.
 - No CSP.
 - No CI workflow.
-- Seeded demo data is present in the configured database and must be removed only with approval after backup.
-- The order-idempotency migration must be applied before production checkout relies on it.
+- Demo users and demo orders were removed from the configured database on 2026-12-11 after verified backups. One QA test customer (`qa@67croissants.local`) remains with a unique password stored outside the repository; remove or rotate it after validation.
+- The order-idempotency migration is applied, but checkout has not been exercised end-to-end against the live database.

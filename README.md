@@ -45,7 +45,7 @@ Detailed engineering notes are in [`spec.md`](./spec.md). This README is the pro
 - Atomic stock decrement at order creation
 - Coupons: percent/fixed, minimum order, maximum discount, usage limit, expiry, once per user
 - Delivery: free at discounted subtotal ≥ ₹499; otherwise STANDARD ₹39 / EXPRESS ₹79 / SCHEDULED ₹29; tax = 5% of discounted subtotal
-- Idempotent checkout key on orders (migration committed; apply before relying on it in production)
+- Idempotent checkout key on orders (migration applied 2026-12-11)
 - Failed payments restore stock, release coupon usage, and keep the cart for retry
 
 ### Payments (simulated)
@@ -170,7 +170,7 @@ Requires Node.js **>= 20.9** (Next.js 16 requirement).
 - **Apply migrations:** `npx prisma migrate deploy` from a trusted environment with `DIRECT_URL` set. Vercel builds run `prisma generate` only, not migrations.
 - **Schema validate:** `npx prisma validate` · **Status:** `npx prisma migrate status`
 - Prefer migrations over `prisma db push`. Do not run `prisma migrate reset` against production without backup and explicit approval.
-- The `20261211000000_add_order_idempotency` migration is committed but may still be pending on the configured database.
+- The `20261211000000_add_order_idempotency` migration is applied to the configured database as of 2026-12-11.
 
 ### Seeding
 
@@ -204,7 +204,7 @@ Production mode never creates users or known-password accounts. `SEED_DEMO_DATA`
 | `npm run db:seed` | Idempotent seed |
 | `npm run db:studio` | Prisma Studio |
 
-Verification performed on 2026-12-11: typecheck, lint, 13 unit tests, production build, local production route/header checks, and `npm audit --omit=dev` (0 vulnerabilities). Full checkout against the configured database is not verified because that requires applying the pending migration and writing data.
+Verification performed on 2026-12-11: typecheck, lint, 13 unit tests, production build, local production route/header checks, and `npm audit --omit=dev` (0 vulnerabilities). The idempotency migration is applied. Full checkout against the configured database is not verified because no end-to-end order was written.
 
 ---
 
@@ -253,7 +253,7 @@ Summary only—full detail in [`spec.md`](./spec.md).
 - No email/SMS notifications, password reset, email verification, or MFA
 - In-memory rate limiting only; no CSP
 - Order fulfilment/status management must be handled outside this package if needed
-- Seeded demo data remains in the configured database until a backup and approved cleanup are completed
+- Demo users and orders were removed on 2026-12-11 after verified backups. One QA test customer remains with a unique password stored outside the repository; rotate or remove it after validation.
 
 ---
 
