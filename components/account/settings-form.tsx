@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent, useEffect } from "react";
+import { useState, FormEvent } from "react";
 import { Loader2, User, Lock, Bell, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -26,10 +26,6 @@ export function SettingsForm({
     localOffers: true,
   });
 
-  useEffect(() => {
-    setProfile({ name: initialName, phone: initialPhone });
-  }, [initialName, initialPhone]);
-
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setLoadingProfile(true);
@@ -54,8 +50,8 @@ export function SettingsForm({
 
   const changePassword = async (e: FormEvent) => {
     e.preventDefault();
-    if (pw.newPassword.length < 6) {
-      toast.error("New password must be at least 6 characters");
+    if (pw.newPassword.length < 8) {
+      toast.error("New password must be at least 8 characters");
       return;
     }
     setLoadingPw(true);

@@ -2,11 +2,12 @@
 
 **Fresh groceries. Delivered simply.**
 
-67Croissants is a proprietary supermarket e-commerce product: a customer storefront, account area, and admin panel for catalog, inventory, and order fulfilment—backed by PostgreSQL via Prisma.
+67Croissants is a proprietary, customer-facing supermarket e-commerce product: storefront, account area, server-synced cart, checkout, and order history, backed by PostgreSQL via Prisma. This distribution is intentionally **customer-only**; the administrative surface has been removed.
 
 **Live production:** [https://67croissants.vercel.app/](https://67croissants.vercel.app/)
 
-[![Next.js](https://img.shields.io/badge/Next.js-14.2-black?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-black?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-5.22-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)](https://neon.tech/)
@@ -16,36 +17,36 @@
 
 ## Product
 
-Everyday grocery shopping online: browse a catalog of produce, dairy, bakery, pantry staples, and household goods; build a cart and wishlist; check out with coupons and delivery options; and track orders. Store administrators maintain products, categories, inventory, orders, coupons, and offers, and review operational metrics in a dedicated admin panel.
+Shoppers browse produce, dairy, bakery, pantry staples, and household goods; build a cart and wishlist; apply coupons; choose delivery; pay through a simulated provider; and track orders. Catalog data is initialized from the seed and database. There is no administrative UI or admin API in this package.
 
 | Audience | What they do |
-|----------|----------------|
+|----------|--------------|
 | Shoppers | Browse, search, cart, checkout, track orders, manage addresses and profile |
-| Store administrators | Manage catalog, inventory, fulfilment, promos, and reports |
 
-Detailed engineering status lives in [`spec.md`](./spec.md). This README is the product and operations summary.
+Detailed engineering notes are in [`spec.md`](./spec.md). This README is the product and operations summary.
 
 ---
 
 ## Capabilities
 
-Verified against route handlers, services, and pages in this repository.
-
 ### Storefront
 
 - Homepage with categories, offer banners, and popular/featured products
 - Shop with search, category/price/rating/discount/stock filters, and sorting
-- Product detail (pricing, discount %, quantity, cart, wishlist, nutrition panel, related items)
-- Cart drawer and cart page; client persistence with server sync for signed-in users
+- Product detail with pricing, discount, quantity, cart, wishlist, nutrition panel, and related items
+- Cart drawer and cart page; guest cart in local storage, merged and persisted server-side after login
 - Wishlist add/remove and move-to-cart
 - Checkout wizard: address → delivery → review → payment
-- Order history and detail with status timeline
+- Order history and detail with status timeline and print view
 
-### Commerce rules
+### Commerce
 
-- Atomic stock decrement in a Prisma transaction at checkout
-- Coupons: percent/fixed, min order, max discount, usage limit, expiry, once per user
-- Delivery: free at subtotal ≥ ₹499 after coupon; otherwise STANDARD ₹39 / EXPRESS ₹79 / SCHEDULED ₹29; tax = 5% of discounted subtotal
+- Server-authoritative authenticated cart: active-product checks, stock clamping, quantity cap 99, server-side prices
+- Atomic stock decrement at order creation
+- Coupons: percent/fixed, minimum order, maximum discount, usage limit, expiry, once per user
+- Delivery: free at discounted subtotal ≥ ₹499; otherwise STANDARD ₹39 / EXPRESS ₹79 / SCHEDULED ₹29; tax = 5% of discounted subtotal
+- Idempotent checkout key on orders (migration committed; apply before relying on it in production)
+- Failed payments restore stock, release coupon usage, and keep the cart for retry
 
 ### Payments (simulated)
 
@@ -59,29 +60,23 @@ Checkout uses a **demo payment provider** (`lib/services/payment.ts`). There is 
 
 Do not treat stored payment rows as real money movement. A production gateway would replace that module without changing checkout orchestration.
 
-### Accounts & access
+### Accounts and access
 
-- Register/login with bcrypt password hashing (cost 10)
-- HTTP-only signed JWT session cookie (jose, HS256, 7-day expiry)
-- Roles: `CUSTOMER` / `ADMIN`
+- Register/login with bcrypt password hashing (cost 10, minimum 8 characters for new passwords)
+- HTTP-only signed JWT session cookie (`jose`, HS256, 7-day expiry)
 - Account overview, address book, profile and password settings
-- Admin UI behind layout guard; admin APIs return `403` for non-admins
-- Public registration always creates `CUSTOMER`—no self-service admin path
+- Public registration always creates a customer account
+- Customer-only scope: no admin UI, admin navigation, admin guard, or admin API routes
+- Checkout requires an authenticated session and a delivery address
 
-### Administration
+### Security and cross-cutting
 
-- Dashboard metrics (revenue, orders, charts, low stock, recent orders)
-- Product and category CRUD with inventory fields (SKU, stock, reorder point)
-- Order list with filter/search/pagination; status updates; optional delivery-agent text when out for delivery
-- Coupon and offer CRUD
-- Inventory, customers, delivery queue, and reports views
-  **Note:** admin Settings is informational only (not persisted). Reports have known labeling quirks—see `spec.md`.
-
-### Cross-cutting
-
-- Zod validation on mutating APIs
-- Responsive UI with mobile navigation; loading/error/empty states; toasts
-- Local product photography: 62/74 products use license-verified 800×800 WebP photos from Wikimedia Commons (credits and license policy in `IMAGERY.md`); the rest keep SVG illustration fallbacks. Category/offer assets are local SVGs under `public/images/`
+- Zod validation on mutating APIs; Prisma parameterizes SQL
+- Cross-site origin rejection on mutating routes
+- Best-effort in-memory rate limits for login, registration, password, checkout, coupons, cart, wishlist, addresses, and settings
+- Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS; `X-Powered-By` disabled
+- Responsive UI with mobile navigation, loading/error/empty states, and toasts
+- Local product photography: 62/74 products use license-verified 800×800 WebP photos from Wikimedia Commons (credits in [`IMAGERY.md`](./IMAGERY.md)); the rest use SVG illustration fallbacks. Category/offer assets are local SVGs under `public/images/`
 
 ---
 
@@ -89,20 +84,19 @@ Do not treat stored payment rows as real money movement. A production gateway wo
 
 | Layer | Choice |
 |-------|--------|
-| Framework | Next.js 14 App Router (RSC + route handlers) |
+| Framework | Next.js 16 App Router (RSC + route handlers) |
 | Language | TypeScript (strict) |
-| UI | Tailwind CSS + Radix-style primitives |
+| UI | Tailwind CSS + Radix primitives |
 | Database | PostgreSQL on Neon |
 | ORM | Prisma 5 |
 | Auth | jose JWT cookies + bcryptjs |
-| Client state | Zustand (persisted cart/wishlist) |
-| Validation | Zod |
-| Charts | Recharts |
+| Client state | Zustand (local cache) plus server cart sync |
+| Validation | Zod 4 |
 
 ```mermaid
 flowchart TB
   subgraph Client["Browser"]
-    UI["Storefront / Admin UI"]
+    UI["Storefront UI"]
     ZS["Zustand cart · wishlist"]
     UI --- ZS
   end
@@ -110,7 +104,7 @@ flowchart TB
   subgraph Server["Next.js"]
     RSC["Server components"]
     RH["API route handlers"]
-    AUTH["Session + role guards"]
+    AUTH["Customer session guards"]
     SVC["services: products · orders · payment"]
   end
 
@@ -129,7 +123,7 @@ flowchart TB
   AUTH -.->|"session cookie"| UI
 ```
 
-**Checkout flow:** client cart → `PUT /api/cart` (signed-in) → `POST /api/checkout` → `createOrderFromCart` (stock, coupon, fees in `$transaction`) → demo `processPayment` → order + payment rows.
+**Checkout flow:** guest cart in local storage → `CartSync` merges into `PUT /api/cart` on login → authenticated mutations persist server-side → `POST /api/checkout` → `createOrderFromCart` reads the server cart (stock, coupon, fees in a transaction) → demo `processPayment` → order + payment rows → cart cleared only on success.
 
 **Runtime topology:** Vercel hosts the Next.js app; the app uses Neon’s **pooled** URL at runtime. Prisma CLI migrations use the **direct (unpooled)** URL. See `prisma/schema.prisma` (`directUrl`).
 
@@ -137,23 +131,26 @@ flowchart TB
 
 ## Repository layout
 
-```
+```text
 app/
   (customer)/     # storefront, auth, account, orders, checkout
-  admin/          # admin panel (layout-protected)
-  api/            # auth, cart, checkout, orders, addresses, admin/*
+  api/            # auth, cart, checkout, orders, addresses, coupons, wishlist
 components/       # UI primitives and feature components
-lib/              # auth, db, validation, services (orders, payment, products)
+lib/              # auth, db, validation, http/rate-limit, services
 prisma/           # schema, migrations, idempotent seed
 store/            # Zustand stores
+tests/            # unit tests (Node test runner)
 public/           # local product/category/offer assets
-spec.md           # engineering specification
+spec.md           # current engineering specification
+IMAGERY.md        # product image sources and licenses
 LICENSE           # proprietary — Rahul Krishna R.
 ```
 
 ---
 
 ## Configuration
+
+Requires Node.js **>= 20.9** (Next.js 16 requirement).
 
 ### Environment variables
 
@@ -163,36 +160,37 @@ LICENSE           # proprietary — Rahul Krishna R.
 | `DIRECT_URL` | Direct Postgres URL (Prisma CLI) | Yes | Used by migrate/`directUrl` |
 | `AUTH_SECRET` | HMAC secret for session JWTs | Yes | Long random value; rotate if leaked |
 | `NEXT_PUBLIC_APP_URL` | Public base URL | Production | Local: `http://localhost:3000` · Production: `https://67croissants.vercel.app` |
-| `SEED_DEMO_DATA` | Seed demo users/orders | No | See seeding |
-| `SEED_DEMO_ADMIN` | Seed development admin | No | **Never enable in production** |
+| `SEED_MODE` | Seed safety mode | No | `production`, `development`, or `qa`; see seeding |
 
 `.env` and `.env*.local` are gitignored. [`.env.example`](./.env.example) contains placeholders only—no real credentials.
 
 ### Database
 
 - **Production:** Neon PostgreSQL. Migrations in `prisma/migrations/` are the source of truth.
-- **Apply migrations (production/staging):** `npx prisma migrate deploy` from a trusted environment with `DIRECT_URL` set. Vercel build runs `prisma generate` only—not migrations.
+- **Apply migrations:** `npx prisma migrate deploy` from a trusted environment with `DIRECT_URL` set. Vercel builds run `prisma generate` only, not migrations.
 - **Schema validate:** `npx prisma validate` · **Status:** `npx prisma migrate status`
 - Prefer migrations over `prisma db push`. Do not run `prisma migrate reset` against production without backup and explicit approval.
+- The `20261211000000_add_order_idempotency` migration is committed but may still be pending on the configured database.
 
 ### Seeding
 
-`prisma/seed.ts` is **idempotent** (fixed IDs + upserts on unique keys).
+`prisma/seed.ts` is idempotent (fixed IDs + upserts on unique keys). It never creates an admin account.
 
-| Flag | Effect | Default |
+| Mode | Effect | Default |
 |------|--------|---------|
-| `SEED_DEMO_DATA` | Demo customers, addresses, cart/wishlist, sample orders | `true` only when the database has zero users; otherwise `false` |
-| `SEED_DEMO_ADMIN` | Development-only admin fixture | `false` (must be set explicitly) |
+| `SEED_MODE=production` | Catalog, coupons and offers only | When `NODE_ENV=production` |
+| `SEED_MODE=development` | Catalog plus one designated testing customer | Outside production |
+| `SEED_MODE=qa` | All demo customers, addresses, cart/wishlist and sample orders | Must be explicit |
 
 ```bash
 npm run db:seed
-# development only, when a local admin fixture is required:
-SEED_DEMO_ADMIN=true npm run db:seed
-# catalog-focused re-run on a DB that already has users:
-SEED_DEMO_DATA=false npm run db:seed
+# full QA fixtures on an isolated database:
+SEED_MODE=qa npm run db:seed
+# production-safe catalog initialization:
+SEED_MODE=production npm run db:seed
 ```
 
-Never enable `SEED_DEMO_ADMIN` on production. Admin accounts in production must be created through a controlled, non-default process.
+Production mode never creates users or known-password accounts. `SEED_DEMO_DATA` remains as a legacy alias (`true` → QA outside production, `false` → catalog only).
 
 ### Maintainer commands
 
@@ -201,11 +199,12 @@ Never enable `SEED_DEMO_ADMIN` on production. Admin accounts in production must 
 | `npm run dev` | Local dev server → `http://localhost:3000` |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm run typecheck` / `npm run lint` | TypeScript · ESLint |
+| `npm test` | Unit tests with Node + `tsx` |
 | `npx prisma migrate deploy` | Apply migrations |
 | `npm run db:seed` | Idempotent seed |
 | `npm run db:studio` | Prisma Studio |
 
-There is no automated test suite in-repo. Verification is typecheck + lint + build + manual/DB checks.
+Verification performed on 2026-12-11: typecheck, lint, 13 unit tests, production build, local production route/header checks, and `npm audit --omit=dev` (0 vulnerabilities). Full checkout against the configured database is not verified because that requires applying the pending migration and writing data.
 
 ---
 
@@ -218,43 +217,43 @@ There is no automated test suite in-repo. Verification is typecheck + lint + bui
 | **Vercel** | Builds and hosts the Next.js application |
 | **Neon PostgreSQL** | Primary data store (pooled for runtime, direct for migrations) |
 
-High-level relationship:
-
 1. Vercel project environment supplies `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, and `NEXT_PUBLIC_APP_URL`.
-2. `NEXT_PUBLIC_APP_URL` for production is `https://67croissants.vercel.app` (used by absolute URL helpers).
+2. Checkout sessions use secure, HTTP-only cookies; production should be HTTPS-only.
 3. Schema changes ship as Prisma migrations and are applied with `prisma migrate deploy` outside the Vercel build.
-4. Optional catalog seed only with `SEED_DEMO_DATA` guidance above—never admin seeding in production.
+4. Optional seed using `SEED_MODE=production` for catalog-only initialization. The seed never creates admin accounts.
+5. Back up the database before migrations or destructive data operations.
 
 This repository does not store production secrets. Vercel/Neon project settings are managed outside Git.
 
 ---
 
-## Security & data handling
+## Security and data handling
 
 Operational caveats—not a formal security certification:
 
-- **Secrets:** never commit `.env`, dumps, or `AUTH_SECRET`. Rotating `AUTH_SECRET` invalidates all sessions (no server-side revoke list).
-- **Passwords:** bcrypt cost 10; minimum length enforced in validation. Do not reuse demo fixtures in production.
-- **Authorization:** role checks in `lib/auth.ts`, admin layout, and admin route handlers. There is no global middleware—new admin endpoints must call `requireAdmin`.
-- **Input:** Zod on most mutating APIs; Prisma parameterizes SQL.
+- **Secrets:** never commit `.env`, dumps, or `AUTH_SECRET`. Rotating `AUTH_SECRET` invalidates all sessions.
+- **Passwords:** bcrypt cost 10; new passwords require at least 8 characters. Do not reuse demo fixtures in production.
+- **Authorization:** customer session checks use `requireAuth`/`getCurrentUser` in `lib/auth.ts`. Data queries are scoped by `userId`.
+- **Input:** Zod on mutating APIs; cross-site origin checks on mutations; Prisma parameterizes SQL.
+- **Rate limiting:** in-memory and per instance, not distributed. Use platform/WAF controls for stronger protection.
 - **Payments:** simulated only; not suitable for live checkout as-is.
-- **Sessions:** HTTP-only, `sameSite=lax`, `secure` in production; 7-day JWT lifetime.
-- **Data:** back up before migrations or destructive data operations. Prefer non-demo seed flags when real users exist.
-- **Dependencies:** follow the lockfile; review upgrades deliberately.
+- **Sessions:** HTTP-only, `sameSite=lax`, `secure` in production; 7-day JWT lifetime; no server-side revocation list.
+- **Headers:** baseline security headers are configured in `next.config.js`; no CSP is configured.
+- **Dependencies:** production dependency audit is clean at the documented verification date; keep the lockfile and re-audit on upgrades.
 
 ---
 
 ## Limitations
 
-Summary only—full matrix in [`spec.md`](./spec.md).
+Summary only—full detail in [`spec.md`](./spec.md).
 
-- Simulated payments (no gateway, webhooks, or PCI handling)
-- Admin settings page not persisted
-- Reports labeling/aggregation quirks (including cancelled orders in revenue series)
-- Free-form order status transitions; failed payment path does not restore stock
-- Delivery agent is free text, not a managed entity
-- No automated tests/CI in-repo; no rate limiting; no email/SMS notifications
-- Some admin list endpoints are unbounded
+- Simulated payments (no gateway, webhooks, refunds, or PCI handling)
+- No admin UI or admin API in this customer-only distribution
+- No CI workflow
+- No email/SMS notifications, password reset, email verification, or MFA
+- In-memory rate limiting only; no CSP
+- Order fulfilment/status management must be handled outside this package if needed
+- Seeded demo data remains in the configured database until a backup and approved cleanup are completed
 
 ---
 
@@ -263,3 +262,5 @@ Summary only—full matrix in [`spec.md`](./spec.md).
 **Proprietary software.** Copyright (c) 2026 **Rahul Krishna R.** All rights reserved.
 
 See [LICENSE](./LICENSE). Public availability of this repository does not grant rights to copy, modify, distribute, or commercially exploit the Software. Unauthorized use may constitute infringement.
+
+Third-party components remain subject to their own licenses; product image credits are in [`IMAGERY.md`](./IMAGERY.md) and LGPL notices are in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

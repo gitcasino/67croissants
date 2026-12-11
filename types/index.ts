@@ -21,6 +21,7 @@ export interface CartProduct {
   unit: string;
   price: number;
   mrp: number;
+  stock?: number;
 }
 
 export interface CartLine {

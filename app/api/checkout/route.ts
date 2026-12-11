@@ -2,16 +2,21 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { checkoutSchema, upiSchema, cardSchema } from "@/lib/validation";
 import { createOrderFromCart } from "@/lib/services/orders";
-import { processPayment } from "@/lib/services/payment";
+import { processPayment, type PaymentResult } from "@/lib/services/payment";
 import { prisma } from "@/lib/db";
 import { PaymentStatus, OrderStatus } from "@prisma/client";
-import { z } from "zod";
+import { rejectCrossSiteRequest } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const crossSite = rejectCrossSiteRequest(req);
+  if (crossSite) return crossSite;
   const user = await requireAuth();
   if (!user) {
     return NextResponse.json({ error: "Please login to place an order" }, { status: 401 });
   }
+  const limited = enforceRateLimit(req, "checkout", 10, 60_000, user.id);
+  if (limited) return limited;
 
   try {
     const body = await req.json();
@@ -23,8 +28,50 @@ export async function POST(req: Request) {
       );
     }
 
-    // Validate payment details based on method
-    const { paymentMethod, ...checkout } = parsed.data;
+    const {
+      paymentMethod,
+      idempotencyKey: bodyIdempotencyKey,
+      ...checkout
+    } = parsed.data;
+    const headerKey = req.headers.get("idempotency-key")?.trim();
+    const idempotencyKey =
+      bodyIdempotencyKey ??
+      (headerKey && headerKey.length >= 16 && headerKey.length <= 128
+        ? headerKey
+        : undefined);
+
+    if (idempotencyKey) {
+      const existing = await prisma.order.findUnique({
+        where: { idempotencyKey },
+        include: { payments: true },
+      });
+      if (existing) {
+        if (existing.userId !== user.id) {
+          return NextResponse.json({ error: "Invalid request" }, { status: 403 });
+        }
+        const paid =
+          existing.paymentStatus === PaymentStatus.SUCCESS ||
+          existing.payments.some(
+            (payment) => payment.status === PaymentStatus.SUCCESS
+          );
+        if (paid) {
+          return NextResponse.json({
+            success: true,
+            duplicate: true,
+            orderId: existing.id,
+            orderNumber: existing.orderNumber,
+            total: existing.total,
+          });
+        }
+        return NextResponse.json(
+          {
+            error:
+              "This checkout attempt did not complete. Please start a new checkout.",
+          },
+          { status: 409 }
+        );
+      }
+    }
     if (paymentMethod === "UPI") {
       const upi = upiSchema.safeParse(body);
       if (!upi.success) {
@@ -33,12 +80,15 @@ export async function POST(req: Request) {
     }
     let cardNumber: string | undefined;
     if (paymentMethod === "CARD") {
-      // Users type card numbers with spaces; normalize before validating.
-      const normalized = {
-        ...body,
-        number: String(body.number ?? "").replace(/\s/g, ""),
-      };
-      const card = cardSchema.safeParse(normalized);
+      const cardInput = body.card ?? body;
+      const card = cardSchema.safeParse({
+        name: cardInput.name,
+        number: String(
+          cardInput.number ?? body.cardNumber ?? ""
+        ).replace(/\s/g, ""),
+        expiry: cardInput.expiry,
+        cvv: String(cardInput.cvv ?? ""),
+      });
       if (!card.success) {
         return NextResponse.json(
           { error: card.error.issues[0]?.message || "Enter valid card details" },
@@ -50,8 +100,42 @@ export async function POST(req: Request) {
 
     let order;
     try {
-      order = await createOrderFromCart({ ...checkout, paymentMethod }, user.id);
+      order = await createOrderFromCart(
+        { ...checkout, paymentMethod },
+        user.id,
+        idempotencyKey
+      );
     } catch (e) {
+      const code = (e as { code?: string } | null)?.code;
+      if (code === "P2002" && idempotencyKey) {
+        const existing = await prisma.order.findUnique({
+          where: { idempotencyKey },
+          include: { payments: true },
+        });
+        if (existing && existing.userId === user.id) {
+          const paid =
+            existing.paymentStatus === PaymentStatus.SUCCESS ||
+            existing.payments.some(
+              (payment) => payment.status === PaymentStatus.SUCCESS
+            );
+          if (paid) {
+            return NextResponse.json({
+              success: true,
+              duplicate: true,
+              orderId: existing.id,
+              orderNumber: existing.orderNumber,
+              total: existing.total,
+            });
+          }
+          return NextResponse.json(
+            {
+              error:
+                "This checkout attempt did not complete. Please start a new checkout.",
+            },
+            { status: 409 }
+          );
+        }
+      }
       const message = e instanceof Error ? e.message : "Could not create order";
       return NextResponse.json({ error: message }, { status: 400 });
     }
@@ -64,17 +148,27 @@ export async function POST(req: Request) {
         ? { cardNumber }
         : {};
 
-    const paymentResult = await processPayment(
-      {
-        orderId: order.id,
-        userId: user.id,
-        method: paymentMethod,
-        amount: order.total,
-      },
-      paymentDetails
-    );
+    let paymentResult: PaymentResult;
+    try {
+      paymentResult = await processPayment(
+        {
+          orderId: order.id,
+          userId: user.id,
+          method: paymentMethod,
+          amount: order.total,
+        },
+        paymentDetails
+      );
+    } catch {
+      paymentResult = {
+        success: false,
+        transactionId: "",
+        status: PaymentStatus.FAILED,
+        message: "Payment could not be processed. Please try again.",
+      };
+    }
 
-    if (!paymentResult.success && paymentMethod !== "COD") {
+    if (!paymentResult.success) {
       // Payment failed: cancel the order, restore the stock that
       // createOrderFromCart decremented, and release any coupon usage so
       // the customer can retry with the same coupon.
@@ -114,12 +208,24 @@ export async function POST(req: Request) {
       );
     }
 
-    const updated = await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: PaymentStatus.SUCCESS,
-      },
-      include: { items: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const paid = await tx.order.update({
+        where: { id: order.id },
+        data: {
+          paymentStatus: PaymentStatus.SUCCESS,
+        },
+        include: { items: true },
+      });
+
+      const cart = await tx.cart.findUnique({
+        where: { userId: user.id },
+        select: { id: true },
+      });
+      if (cart) {
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+      }
+
+      return paid;
     });
 
     return NextResponse.json({

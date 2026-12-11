@@ -97,11 +97,3 @@ export const requireAuth = cache(async () => {
   }
   return user;
 });
-
-export const requireAdmin = cache(async () => {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "ADMIN") {
-    return null;
-  }
-  return user;
-});

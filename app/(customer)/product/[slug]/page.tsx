@@ -10,8 +10,13 @@ import { ProductCard } from "@/components/products/product-card";
 import { Badge } from "@/components/ui/badge";
 import { formatINR } from "@/lib/utils";
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
-  const product = await getProductBySlug(params.slug);
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const product = await getProductBySlug(slug);
   if (!product) return { title: "Product" };
   return {
     title: product.name,
@@ -22,9 +27,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function ProductPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const product = await getProductBySlug(params.slug);
+  const { slug } = await params;
+  const product = await getProductBySlug(slug);
   if (!product || !product.isActive) notFound();
 
   const [related] = await Promise.all([

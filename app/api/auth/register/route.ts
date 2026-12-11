@@ -3,8 +3,15 @@ import bcrypt from "bcryptjs";
 import { registerSchema } from "@/lib/validation";
 import { prisma } from "@/lib/db";
 import { createSession } from "@/lib/auth";
+import { rejectCrossSiteRequest } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const crossSite = rejectCrossSiteRequest(req);
+  if (crossSite) return crossSite;
+  const limited = enforceRateLimit(req, "register", 5, 10 * 60_000);
+  if (limited) return limited;
+
   try {
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
@@ -17,6 +24,14 @@ export async function POST(req: Request) {
 
     const { name, email, phone, password } = parsed.data;
     const normalizedEmail = email.toLowerCase();
+    const accountLimited = enforceRateLimit(
+      req,
+      "register-account",
+      3,
+      10 * 60_000,
+      normalizedEmail
+    );
+    if (accountLimited) return accountLimited;
 
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {

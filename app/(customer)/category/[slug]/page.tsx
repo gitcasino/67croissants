@@ -1,13 +1,14 @@
-import { getProducts, getCategoryBySlug } from "@/lib/services/products";
+import { getCategoryBySlug } from "@/lib/services/products";
 import { ShopClient } from "@/components/shop/shop-client";
 import { notFound } from "next/navigation";
 
 export async function generateMetadata({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const category = await getCategoryBySlug(params.slug);
+  const { slug } = await params;
+  const category = await getCategoryBySlug(slug);
   if (!category) return { title: "Category" };
   return {
     title: `${category.name}`,
@@ -18,15 +19,11 @@ export async function generateMetadata({
 export default async function CategoryPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const category = await getCategoryBySlug(params.slug);
+  const { slug } = await params;
+  const category = await getCategoryBySlug(slug);
   if (!category) notFound();
 
-  const products = await getProducts({
-    categorySlug: params.slug,
-    activeOnly: true,
-  });
-
-  return <ShopClient query={`category=${params.slug}`} />;
+  return <ShopClient query={`category=${slug}`} />;
 }

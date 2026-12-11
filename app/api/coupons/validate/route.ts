@@ -2,12 +2,18 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { validateCoupon } from "@/lib/services/orders";
 import { prisma } from "@/lib/db";
+import { rejectCrossSiteRequest } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const crossSite = rejectCrossSiteRequest(req);
+  if (crossSite) return crossSite;
   const user = await requireAuth();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const limited = enforceRateLimit(req, "coupon", 30, 60_000, user.id);
+  if (limited) return limited;
   try {
     const body = await req.json();
     const code = String(body.code || "").trim();

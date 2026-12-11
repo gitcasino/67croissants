@@ -68,7 +68,11 @@ export async function validateCoupon(
   };
 }
 
-export async function createOrderFromCart(input: CheckoutInput, userId: string) {
+export async function createOrderFromCart(
+  input: CheckoutInput,
+  userId: string,
+  idempotencyKey?: string
+) {
   const cart = await prisma.cart.findUnique({
     where: { userId },
     include: {
@@ -161,6 +165,7 @@ export async function createOrderFromCart(input: CheckoutInput, userId: string) 
     const created = await tx.order.create({
       data: {
         orderNumber,
+        idempotencyKey: idempotencyKey ?? null,
         userId,
         addressId: address.id,
         status: OrderStatus.PLACED,
@@ -207,9 +212,6 @@ export async function createOrderFromCart(input: CheckoutInput, userId: string) 
         data: { usedCount: { increment: 1 } },
       });
     }
-
-    // Clear cart
-    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
     return created;
   });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MapPin,
   Truck,
@@ -17,7 +17,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useCartStore } from "@/store/cart-store";
+import { syncCartNow, useCartStore } from "@/store/cart-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +47,15 @@ type Address = {
 
 type CouponResult = { code: string; discount: number; description?: string | null };
 
+function createIdempotencyKey() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random()
+    .toString(36)
+    .slice(2)}`;
+}
+
 const STEPS = [
   { key: "address", label: "Address", icon: MapPin },
   { key: "delivery", label: "Delivery", icon: Truck },
@@ -64,9 +73,10 @@ const SLOTS = ["9:00 AM - 11:00 AM", "11:00 AM - 1:00 PM", "1:00 PM - 3:00 PM", 
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal } = useCartStore();
+  const { items, subtotal, ready } = useCartStore();
   const [step, setStep] = useState(0);
   const [placing, setPlacing] = useState(false);
+  const idempotencyKeyRef = useRef(createIdempotencyKey());
 
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
@@ -93,25 +103,25 @@ export default function CheckoutPage() {
   const tax = calculateTax(effectiveSubtotal);
   const total = effectiveSubtotal + deliveryFee + tax;
 
-  useEffect(() => {
-    if (items.length === 0) return;
-    loadAddresses();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadAddresses = async () => {
+  const loadAddresses = useCallback(async () => {
     try {
       const res = await fetch("/api/addresses", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setAddresses(data.addresses);
-        if (data.addresses.length > 0 && !selectedAddress) {
+        if (data.addresses.length > 0) {
           const def = data.addresses.find((a: Address) => a.isDefault) || data.addresses[0];
-          setSelectedAddress(def.id);
+          setSelectedAddress((current) => current ?? def.id);
         }
       }
     } catch {}
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || items.length === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadAddresses();
+  }, [ready, items.length, loadAddresses]);
 
   const handleAddAddress = async () => {
     setAddressLoading(true);
@@ -165,24 +175,40 @@ export default function CheckoutPage() {
   };
 
   const placeOrder = async () => {
+    if (placing) return;
     if (!selectedAddress) {
       toast.error("Please select a delivery address");
       return;
     }
     setPlacing(true);
     try {
-      const body: CheckoutInput & { upiId?: string; cardNumber?: string } = {
+      const body: CheckoutInput & {
+        upiId?: string;
+        card?: { name: string; number: string; expiry: string; cvv: string };
+      } = {
         addressId: selectedAddress,
         deliveryOption: deliveryOption as CheckoutInput["deliveryOption"],
         deliverySlot: deliveryOption === "SCHEDULED" ? slot : undefined,
         paymentMethod: paymentMethod as CheckoutInput["paymentMethod"],
         couponCode: coupon?.code,
         notes: notes || undefined,
+        idempotencyKey: idempotencyKeyRef.current,
       };
       if (paymentMethod === "UPI") body.upiId = upiId;
       if (paymentMethod === "CARD") {
-        body.cardNumber = card.number.replace(/\s/g, "");
-        // card validation is server side
+        body.card = {
+          name: card.name.trim(),
+          number: card.number.replace(/\s/g, ""),
+          expiry: card.expiry.trim(),
+          cvv: card.cvv.trim(),
+        };
+      }
+
+      const synced = await syncCartNow();
+      if (!synced) {
+        toast.error("Could not save your cart. Please try again.");
+        setPlacing(false);
+        return;
       }
 
       const res = await fetch("/api/checkout", {
@@ -192,6 +218,9 @@ export default function CheckoutPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status >= 400 && res.status < 500) {
+          idempotencyKeyRef.current = createIdempotencyKey();
+        }
         toast.error(data.error || "Could not place order");
         setPlacing(false);
         return;
@@ -204,6 +233,14 @@ export default function CheckoutPage() {
       setPlacing(false);
     }
   };
+
+  if (!ready) {
+    return (
+      <div className="container flex min-h-[40vh] items-center justify-center py-10">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (

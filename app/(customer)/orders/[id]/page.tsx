@@ -16,13 +16,14 @@ export const metadata = { title: "Order Details" };
 export default async function OrderDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   const user = await requireAuth();
   if (!user) redirect("/login");
 
   const order = await prisma.order.findFirst({
-    where: { id: params.id, userId: user.id },
+    where: { id, userId: user.id },
     include: {
       items: true,
       address: true,

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { rejectCrossSiteRequest } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function GET() {
   const user = await requireAuth();
@@ -33,10 +35,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const crossSite = rejectCrossSiteRequest(req);
+  if (crossSite) return crossSite;
   const user = await requireAuth();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const limited = enforceRateLimit(req, "wishlist", 60, 60_000, user.id);
+  if (limited) return limited;
   try {
     const body = await req.json();
     const productId = String(body.productId || "");

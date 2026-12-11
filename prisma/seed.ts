@@ -3,15 +3,17 @@
  *
  * Design goals:
  * - Idempotent: safe to re-run; uses fixed IDs + upserts.
- * - Environment-aware:
- *     SEED_DEMO_DATA=true   → seed demo customers, addresses, wishlist, cart,
- *                             coupons usage context, and sample orders.
- *                             Defaults to true when the database has zero users
- *                             (fresh install); defaults to false otherwise so a
- *                             production database is never silently re-seeded.
- *     SEED_DEMO_ADMIN=true  → upsert the development admin account
- *                             admin@67croissants.local / admin123.
- *                             NEVER set this on a production database.
+ * - Explicit seed modes:
+ *     SEED_MODE=production   → catalog, coupons and offers only. Never creates
+ *                              users, demo credentials or transactional data.
+ *     SEED_MODE=development  → one designated testing customer and their
+ *                              cart/wishlist, plus the catalog. Default outside
+ *                              production.
+ *     SEED_MODE=qa           → all demo customers, addresses, cart/wishlist and
+ *                              sample orders for QA fixtures.
+ *     SEED_DEMO_DATA=true    → legacy alias for qa (ignored in production).
+ *     SEED_DEMO_DATA=false   → catalog-only seed.
+ * - No admin fixture is ever created by the seed.
  * - Local assets only: product/category images point at /images/... files
  *   shipped in this repository (optimized WebP photos where a verified
  *   product photo exists, otherwise the original SVG illustration fallback —
@@ -115,15 +117,6 @@ const demoUsers: SeedUser[] = [
     role: Role.CUSTOMER,
   },
 ];
-
-const adminUser: SeedUser = {
-  id: id("user", "admin@67croissants.local"),
-  name: "67Croissants Admin",
-  email: "admin@67croissants.local",
-  phone: "6767676767",
-  password: "admin123",
-  role: Role.ADMIN,
-};
 
 type SeedAddress = {
   id: string;
@@ -433,7 +426,31 @@ function skuFor(slug: string) {
   return `SKU-${slug.toUpperCase().replace(/-/g, "").slice(0, 12)}`;
 }
 
-async function seedUsers() {
+type SeedMode = "production" | "development" | "qa";
+
+function resolveSeedMode(): SeedMode {
+  const raw = (process.env.SEED_MODE ?? "").trim().toLowerCase();
+  if (raw === "production" || raw === "development" || raw === "qa") {
+    return raw;
+  }
+  if (raw) {
+    throw new Error(
+      `Invalid SEED_MODE "${process.env.SEED_MODE}". Use production, development or qa.`
+    );
+  }
+  if (process.env.SEED_DEMO_DATA === "false") return "production";
+  if (process.env.SEED_DEMO_DATA === "true") {
+    return process.env.NODE_ENV === "production" ? "production" : "qa";
+  }
+  return process.env.NODE_ENV === "production" ? "production" : "development";
+}
+
+async function seedUsers(mode: SeedMode) {
+  if (mode === "production") {
+    console.log("  skipped users (production mode never creates demo accounts)");
+    return { userMap: {} as Record<string, string> };
+  }
+
   const passwordCache = new Map<string, string>();
   const hash = async (password: string) => {
     let h = passwordCache.get(password);
@@ -444,27 +461,9 @@ async function seedUsers() {
     return h;
   };
 
-  // Optional development admin
-  if (process.env.SEED_DEMO_ADMIN === "true") {
-    await prisma.user.upsert({
-      where: { email: adminUser.email },
-      update: { name: adminUser.name, phone: adminUser.phone, role: Role.ADMIN },
-      create: {
-        id: adminUser.id,
-        name: adminUser.name,
-        email: adminUser.email,
-        phone: adminUser.phone,
-        passwordHash: await hash(adminUser.password),
-        role: Role.ADMIN,
-      },
-    });
-    console.log("  upserted development admin:", adminUser.email);
-  } else {
-    console.log("  skipped admin (set SEED_DEMO_ADMIN=true to create development admin)");
-  }
-
+  const users = mode === "development" ? demoUsers.slice(0, 1) : demoUsers;
   const userMap: Record<string, string> = {};
-  for (const u of demoUsers) {
+  for (const u of users) {
     const passwordHash = await hash(u.password);
     const user = await prisma.user.upsert({
       where: { email: u.email },
@@ -480,12 +479,15 @@ async function seedUsers() {
     });
     userMap[u.email] = user.id;
   }
-  console.log(`  upserted ${demoUsers.length} demo customers`);
+  console.log(`  upserted ${users.length} demo customer(s)`);
   return { userMap };
 }
 
-async function seedAddresses() {
-  for (const a of demoAddresses) {
+async function seedAddresses(userMap: Record<string, string>) {
+  const allowedUserIds = new Set(Object.values(userMap));
+  const addresses = demoAddresses.filter((a) => allowedUserIds.has(a.userId));
+
+  for (const a of addresses) {
     await prisma.address.upsert({
       where: { id: a.id },
       update: {
@@ -502,7 +504,7 @@ async function seedAddresses() {
       create: a,
     });
   }
-  console.log(`  upserted ${demoAddresses.length} addresses`);
+  console.log(`  upserted ${addresses.length} address(es)`);
 }
 
 async function seedCatalog() {
@@ -1197,36 +1199,35 @@ async function syncDemoCouponCounts() {
 }
 
 async function main() {
+  const mode = resolveSeedMode();
   const userCount = await prisma.user.count();
-  const isFresh = userCount === 0;
-  const seedDemoData =
-    process.env.SEED_DEMO_DATA === "true" ||
-    (process.env.SEED_DEMO_DATA !== "false" && isFresh);
 
   console.log("67Croissants seed");
+  console.log(`  mode: ${mode}`);
   console.log(`  existing users: ${userCount}`);
-  console.log(`  SEED_DEMO_DATA: ${seedDemoData} (fresh=${isFresh})`);
-  console.log(`  SEED_DEMO_ADMIN: ${process.env.SEED_DEMO_ADMIN === "true"}`);
 
   console.log("Seeding users...");
-  await seedUsers();
+  const { userMap } = await seedUsers(mode);
 
   console.log("Seeding catalog...");
   const { categoryMap } = await seedCatalog();
 
   console.log("Seeding addresses...");
-  await seedAddresses();
+  await seedAddresses(userMap);
 
   console.log("Seeding coupons & offers...");
   await seedCouponsAndOffers(categoryMap);
 
-  if (seedDemoData) {
-    console.log("Seeding demo user state (cart/wishlist)...");
+  if (mode === "qa") {
+    console.log("Seeding QA user state (cart/wishlist)...");
     await seedDemoUserState();
-    console.log("Seeding demo orders...");
+    console.log("Seeding QA orders...");
     await seedDemoOrders();
+  } else if (mode === "development") {
+    console.log("Seeding development user state (cart/wishlist)...");
+    await seedDemoUserState();
   } else {
-    console.log("Skipped demo cart/wishlist/orders (set SEED_DEMO_DATA=true to force)");
+    console.log("Skipped demo users, cart/wishlist and orders (production mode)");
   }
 
   const counts = {
@@ -1243,10 +1244,9 @@ async function main() {
   };
   console.log("Seed complete. Final counts:");
   console.log(JSON.stringify(counts, null, 2));
-  if (process.env.SEED_DEMO_ADMIN === "true") {
-    console.log("Development admin: admin@67croissants.local / admin123");
+  if (mode !== "production") {
+    console.log("Demo customer:     customer@67croissants.local / customer123");
   }
-  console.log("Demo customer:     customer@67croissants.local / customer123");
 }
 
 main()

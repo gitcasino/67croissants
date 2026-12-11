@@ -9,14 +9,15 @@ import { formatINR, formatDate } from "@/lib/utils";
 export default async function CheckoutSuccessPage({
   searchParams,
 }: {
-  searchParams: { order?: string; num?: string };
+  searchParams: Promise<{ order?: string; num?: string }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const user = await requireAuth();
-  if (!searchParams.order) redirect("/");
+  if (!resolvedSearchParams.order) redirect("/");
 
   const order = user
     ? await prisma.order.findFirst({
-        where: { id: searchParams.order, userId: user.id },
+        where: { id: resolvedSearchParams.order, userId: user.id },
         include: { items: true, address: true },
       })
     : null;

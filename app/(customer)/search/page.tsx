@@ -8,18 +8,21 @@ export const metadata = {
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | string[] | undefined };
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const q =
-    typeof searchParams.q === "string"
-      ? searchParams.q
-      : Array.isArray(searchParams.q)
-      ? searchParams.q[0]
+    typeof resolvedSearchParams.q === "string"
+      ? resolvedSearchParams.q
+      : Array.isArray(resolvedSearchParams.q)
+      ? resolvedSearchParams.q[0]
       : "";
 
   const query = new URLSearchParams();
   if (q) query.set("q", q);
-  if (typeof searchParams.sort === "string") query.set("sort", searchParams.sort);
+  if (typeof resolvedSearchParams.sort === "string") {
+    query.set("sort", resolvedSearchParams.sort);
+  }
 
   return <ShopClient query={query.toString()} />;
 }

@@ -1,4 +1,3 @@
-import { getProducts, getCategories } from "@/lib/services/products";
 import { ShopClient } from "@/components/shop/shop-client";
 import { Suspense } from "react";
 
@@ -11,10 +10,11 @@ export const metadata = {
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | string[] | undefined };
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(searchParams)) {
+  for (const [key, value] of Object.entries(resolvedSearchParams)) {
     if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
     else if (value) params.set(key, value);
   }

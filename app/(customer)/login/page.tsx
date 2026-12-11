@@ -35,11 +35,10 @@ export default function LoginPage() {
         return;
       }
       toast.success("Welcome back, " + data.user.name + "!");
-      if (data.user.role === "ADMIN") {
-        router.push("/admin");
-      } else {
-        router.push("/");
-      }
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination =
+        next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      router.push(destination);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -114,14 +113,6 @@ export default function LoginPage() {
               {loading ? "Logging in..." : "Login"}
             </Button>
           </form>
-
-          <div className="mt-4 rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
-            Demo — Admin: <span className="font-semibold">admin@67croissants.local</span> /{" "}
-            <span className="font-semibold">admin123</span>
-            <br />
-            Demo — Customer: <span className="font-semibold">customer@67croissants.local</span> /{" "}
-            <span className="font-semibold">customer123</span>
-          </div>
 
           <Separator className="my-5" />
           <p className="text-center text-sm text-muted-foreground">

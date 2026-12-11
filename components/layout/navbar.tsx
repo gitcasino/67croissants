@@ -12,7 +12,6 @@ import {
   MapPin,
   ChevronDown,
   LogOut,
-  LayoutDashboard,
   ClipboardList,
   MapPinned,
   Settings,
@@ -62,6 +61,8 @@ export function Navbar({ user }: { user: NavUser | null }) {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      useCartStore.getState().resetCart();
+      useWishlistStore.getState().clear();
       setMobileNavOpen(false);
       router.push("/");
       router.refresh();
@@ -150,17 +151,6 @@ export function Navbar({ user }: { user: NavUser | null }) {
                   <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                 </div>
                 <DropdownMenuSeparator />
-                {user.role === "ADMIN" && (
-                  <>
-                    <DropdownMenuItem asChild>
-                      <Link href="/admin">
-                        <LayoutDashboard className="h-4 w-4" />
-                        Admin Dashboard
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
                 <DropdownMenuItem asChild>
                   <Link href="/account">
                     <User className="h-4 w-4" />

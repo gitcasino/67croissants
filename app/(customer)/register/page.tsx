@@ -37,7 +37,10 @@ export default function RegisterPage() {
         return;
       }
       toast.success("Account created! Welcome to 67Croissants 🎉");
-      router.push("/");
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination =
+        next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      router.push(destination);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -115,7 +118,7 @@ export default function RegisterPage() {
                   id="reg-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   className="pl-9 pr-10"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
