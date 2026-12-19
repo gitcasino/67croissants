@@ -236,6 +236,7 @@ model Order {
   notes           String?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
+  cartReconciled  Boolean        @default(false)
 
   items      OrderItem[]
   payments   Payment[]
@@ -257,8 +258,9 @@ model OrderItem {
   image     String?
   unit      String
   price     Float
-  quantity  Int
-  total     Float
+  quantity    Int
+  total       Float
+  cartItemId String?
 
   @@index([orderId])
   @@index([productId])

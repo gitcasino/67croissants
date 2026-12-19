@@ -14,6 +14,7 @@ export function PrintButton() {
       variant="outline"
       size="sm"
       aria-label="Print order"
+      className="print:hidden"
       onClick={() => window.print()}
     >
       <Printer className="h-4 w-4" />

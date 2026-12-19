@@ -5,6 +5,11 @@ import type { CartLine } from "@/types";
 import { mergeCartQuantities } from "@/lib/cart";
 import { useCartStore } from "@/store/cart-store";
 
+let activeMerge: {
+  userId: string;
+  promise: Promise<CartLine[]>;
+} | null = null;
+
 export function CartSync({ userId }: { userId: string | null }) {
   useEffect(() => {
     let cancelled = false;
@@ -40,29 +45,61 @@ export function CartSync({ userId }: { userId: string | null }) {
           current.ownerId === null &&
           current.items.length > 0
         ) {
-          const merged = mergeCartQuantities(
-            serverItems.map((line) => ({
-              productId: line.product.id,
-              quantity: line.quantity,
-            })),
-            current.items.map((line) => ({
-              productId: line.product.id,
-              quantity: line.quantity,
-            }))
-          );
+          const guestItems = current.items.map((line) => ({
+            productId: line.product.id,
+            quantity: line.quantity,
+          }));
 
-          const put = await fetch("/api/cart", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ items: merged }),
-          });
+          let mergePromise: Promise<CartLine[]> | null =
+            activeMerge?.userId === userId ? activeMerge.promise : null;
 
-          if (put.ok) {
-            const mergedData = await put.json();
-            if (Array.isArray(mergedData.items)) {
-              serverItems = mergedData.items;
-            }
+          if (!mergePromise) {
+            const baseItems = serverItems;
+            mergePromise = (async () => {
+              const merge = await fetch("/api/cart/merge", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ items: guestItems }),
+              }).catch(() => null);
+
+              if (merge?.ok) {
+                const mergedData = await merge.json().catch(() => null);
+                if (Array.isArray(mergedData?.items)) {
+                  return mergedData.items as CartLine[];
+                }
+              }
+
+              const products = new Map(
+                [...baseItems, ...current.items].map((line) => [
+                  line.product.id,
+                  line.product,
+                ])
+              );
+              return mergeCartQuantities(
+                baseItems.map((line) => ({
+                  productId: line.product.id,
+                  quantity: line.quantity,
+                })),
+                guestItems
+              ).flatMap((line) => {
+                const product = products.get(line.productId);
+                return product ? [{ product, quantity: line.quantity }] : [];
+              });
+            })();
+
+            const promise = mergePromise;
+            activeMerge = { userId, promise };
+            void promise.then(
+              () => {
+                if (activeMerge?.promise === promise) activeMerge = null;
+              },
+              () => {
+                if (activeMerge?.promise === promise) activeMerge = null;
+              }
+            );
           }
+
+          serverItems = await mergePromise;
         }
 
         if (!cancelled) {

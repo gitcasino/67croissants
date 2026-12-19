@@ -27,6 +27,13 @@ let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let syncInFlight = false;
 let syncAgain = false;
 
+function maxQuantityForStock(stock?: number) {
+  if (typeof stock !== "number" || !Number.isFinite(stock)) {
+    return MAX_CART_QUANTITY;
+  }
+  return Math.min(MAX_CART_QUANTITY, Math.max(0, Math.trunc(stock)));
+}
+
 function scheduleCartSync(delay = 120) {
   const state = useCartStore.getState();
   if (!state.ownerId || !state.ready) return;
@@ -152,7 +159,8 @@ export const useCartStore = create<CartState>()(
       revision: 0,
 
       addItem: (product, quantity = 1) => {
-        const amount = clampCartQuantity(quantity);
+        const max = maxQuantityForStock(product.stock);
+        const amount = clampCartQuantity(quantity, max);
         if (amount <= 0) return;
         set((state) => {
           const existing = state.items.find((i) => i.product.id === product.id);
@@ -161,10 +169,8 @@ export const useCartStore = create<CartState>()(
                 i.product.id === product.id
                   ? {
                       ...i,
-                      quantity: Math.min(
-                        i.quantity + amount,
-                        MAX_CART_QUANTITY
-                      ),
+                      product,
+                      quantity: Math.min(i.quantity + amount, max),
                     }
                   : i
               )
@@ -192,7 +198,13 @@ export const useCartStore = create<CartState>()(
           items: state.items
             .map((i) =>
               i.product.id === productId
-                ? { ...i, quantity: clampCartQuantity(quantity) }
+                ? {
+                    ...i,
+                    quantity: clampCartQuantity(
+                      quantity,
+                      maxQuantityForStock(i.product.stock)
+                    ),
+                  }
                 : i
             )
             .filter((i) => i.quantity > 0),

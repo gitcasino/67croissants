@@ -5,6 +5,7 @@ import {
   clampCartQuantity,
   mergeCartQuantities,
 } from "../lib/cart";
+import { CartError, normalizeCartInput } from "../lib/services/cart";
 
 test("clampCartQuantity normalizes invalid and excessive values", () => {
   assert.equal(clampCartQuantity(0), 0);
@@ -46,5 +47,27 @@ test("mergeCartQuantities skips invalid lines and caps at the maximum", () => {
       []
     ),
     [{ productId: "c", quantity: MAX_CART_QUANTITY }]
+  );
+});
+
+test("normalizeCartInput trims ids, ignores malformed lines, and dedupes", () => {
+  assert.deepEqual(
+    normalizeCartInput([
+      { productId: " a ", quantity: "2" },
+      { productId: "a", quantity: 3 },
+      { productId: "", quantity: 1 },
+      { productId: "b", quantity: "not-a-number" },
+      { productId: "c", quantity: -1 },
+      null,
+    ]),
+    [{ productId: "a", quantity: 5 }]
+  );
+});
+
+test("normalizeCartInput rejects a non-array payload", () => {
+  assert.throws(
+    () => normalizeCartInput({ items: [] }),
+    (error: unknown) =>
+      error instanceof CartError && error.code === "INVALID_CART"
   );
 });

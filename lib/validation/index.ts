@@ -35,6 +35,22 @@ export const addressUpdateSchema = addressSchema.partial();
 
 // ============ CART / CHECKOUT ============
 
+export const cartLineInputSchema = z.object({
+  productId: z.string().trim().min(1).max(100),
+  quantity: z.coerce.number().int().min(1).max(10_000),
+});
+
+export const cartReplaceSchema = z.object({
+  items: z.array(cartLineInputSchema).max(100),
+});
+
+export const cartMergeSchema = cartReplaceSchema;
+
+export const cartUpdateSchema = z.object({
+  productId: z.string().trim().min(1).max(100),
+  quantity: z.coerce.number().int().min(0).max(10_000),
+});
+
 export const checkoutSchema = z.object({
   addressId: z.string().min(1, "Please select a delivery address"),
   deliveryOption: z.enum(["STANDARD", "EXPRESS", "SCHEDULED"]),
@@ -53,10 +69,33 @@ export const upiSchema = z.object({
   upiId: z.string().regex(/^[\w.\-]{2,}@[a-zA-Z]{2,}$/, "Enter a valid UPI ID (e.g. name@upi)"),
 });
 
+const luhnCheck = (num: string): boolean => {
+  let sum = 0;
+  for (let i = 0; i < num.length; i++) {
+    let digit = Number(num[num.length - 1 - i]);
+    if (i > 0) {
+      digit *= i % 2 === 1 ? 2 : 1;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return sum % 10 === 0;
+};
+
+const isFutureExpiry = (expiry: string): boolean => {
+  const match = expiry.match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+  if (!match) return false;
+  const month = Number(match[1]);
+  const year = 2000 + Number(match[2]);
+  const now = new Date();
+  const endOfMonth = new Date(year, month, 0, 23, 59, 59);
+  return endOfMonth >= now;
+};
+
 export const cardSchema = z.object({
   name: z.string().min(2, "Enter the name on card"),
-  number: z.string().regex(/^\d{16}$/, "Enter a valid 16-digit card number"),
-  expiry: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Use MM/YY format"),
+  number: z.string().regex(/^\d{16}$/, "Enter a valid 16-digit card number").refine((v) => luhnCheck(v), "Card number failed Luhn check"),
+  expiry: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Use MM/YY format").refine((v) => isFutureExpiry(v), "Card expiry must be in the future"),
   cvv: z.string().regex(/^\d{3,4}$/, "Enter a valid CVV"),
 });
 

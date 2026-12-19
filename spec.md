@@ -50,9 +50,10 @@ Browser
   └─ Zustand cart/wishlist ──► /api/cart, /api/wishlist
 
 Checkout:
-  local cart → CartSync merge on login → PUT /api/cart
-  → POST /api/checkout → createOrderFromCart (transaction)
-  → processPayment (simulated) → order + payment rows → clear server cart
+  local cart → CartSync merge on login → POST /api/cart/merge
+  → POST /api/checkout (required idempotency key) → placeOrder
+  → createOrderFromCart (transaction) → processPayment (simulated)
+  → finalize + clear cart, or roll back stock/coupon and keep cart
 ```
 
 Runtime uses the Neon **pooled** URL (`DATABASE_URL`). Prisma CLI migrations use the **direct** URL (`DIRECT_URL`).
@@ -94,7 +95,8 @@ Runtime uses the Neon **pooled** URL (`DATABASE_URL`). Prisma CLI migrations use
 | `/api/account/password` | POST | Customer | Current-password check, bcrypt |
 | `/api/addresses` | GET, POST | Customer | Own addresses only |
 | `/api/addresses/[id]` | PATCH, DELETE | Customer | Ownership check; partial schema |
-| `/api/cart` | GET, PUT | Customer | Server-authoritative cart |
+| `/api/cart` | GET, POST, PUT, PATCH, DELETE | Customer | Server-authoritative cart operations |
+| `/api/cart/merge` | POST | Customer | Atomic guest-cart merge |
 | `/api/wishlist` | GET, POST | Customer | Toggle product |
 | `/api/coupons/validate` | POST | Customer | Display-time validation only |
 | `/api/checkout` | POST | Customer | Idempotent order + payment |
@@ -109,11 +111,16 @@ All mutating routes reject cross-site browser origins and use no-store rate-limi
 
 The server is the source of truth for authenticated customers.
 
-- `PUT /api/cart` accepts a line array, deduplicates by product, ignores invalid product IDs, rejects inactive products, clamps quantities to available stock and `MAX_CART_QUANTITY` (99), and never trusts client prices.
 - `GET /api/cart` returns server-normalized product data and stock.
-- The Zustand store keeps a local cache for responsiveness, tracks `ownerId`, `ready`, and `revision`, debounces/serializes syncs, and exposes `syncCartNow`.
+- `POST /api/cart` adds a single validated product line and clamps it to available stock and `MAX_CART_QUANTITY` (99).
+- `PATCH /api/cart` sets one line quantity; zero removes it, and the value is clamped to stock.
+- `DELETE /api/cart` clears the cart, or removes one product when `productId` is supplied.
+- `PUT /api/cart` replaces the cart from a line array, deduplicates by product, ignores invalid product IDs, drops inactive/out-of-stock products, clamps quantities to stock, and never trusts client prices.
+- `POST /api/cart/merge` atomically combines the guest cart with the authenticated cart, deduplicating products and clamping to stock.
+- The Zustand store keeps a local cache for responsiveness, tracks `ownerId`, `ready`, and `revision`, clamps client quantities to known stock, debounces/serializes syncs, and exposes `syncCartNow`.
 - `CartSync` merges a guest cart after login, hydrates the authenticated cart, and resets local state on logout.
 - Checkout calls `syncCartNow()` before placing an order.
+- Cart service tests use an isolated `TEST_DATABASE_URL`; the configured production database is never used for tests.
 
 ---
 
@@ -121,28 +128,29 @@ The server is the source of truth for authenticated customers.
 
 `POST /api/checkout`:
 
-1. Requires a customer session.
-2. Validates `addressId`, delivery option, payment method, notes, coupon, and optional idempotency key.
+1. Rejects cross-site requests, requires a customer session, and applies checkout rate limiting.
+2. Validates `addressId`, delivery option, payment method, notes, coupon, payment details, and a required 16–128 character idempotency key from the JSON body or `Idempotency-Key` header.
 3. Requires a card object for `CARD` and a valid UPI ID for `UPI`.
-4. Creates the order from the **server cart** in a transaction, with database pricing, stock checks, coupon checks, and stock decrement.
-5. Processes the simulated payment.
-6. On success, marks payment `SUCCESS` and clears the server cart in the same transaction.
-7. On failure, marks the order `CANCELLED`, restores stock, releases coupon usage, and leaves the cart intact for retry.
+4. `placeOrder` resolves an existing order by idempotency key before creating anything; duplicate COD/successful CARD/UPI requests reconcile and return the original order.
+5. `createOrderFromCart` runs one transaction: reads the **server cart**, verifies address ownership, validates the coupon under `pg_advisory_xact_lock(hashtext("CODE:userId"))`, conditionally decrements stock, creates the order/items, and claims coupon usage with a guarded `usedCount` update.
+6. Processes the simulated payment: COD creates a `PENDING` payment; CARD/UPI creates `SUCCESS` or `FAILED`.
+7. On success or accepted COD, marks the order payment status, clears the server cart, and returns the order.
+8. On failure, claims cancellation once, marks pending payments `FAILED`, restores inventory and coupon usage exactly once, and leaves the cart intact for retry. A transaction with a successful payment cannot be rolled back.
 
 Idempotency:
 
-- `Order.idempotencyKey` is optional and unique.
-- Clients may send `idempotencyKey` in the JSON body or an `Idempotency-Key` header.
-- Duplicate requests return the original successful order; in-progress duplicates return `409`.
+- `Order.idempotencyKey` is optional at the schema level for migrated rows but unique; the checkout API requires it.
+- Duplicate resolved checkouts return the original order with `duplicate: true`; in-progress attempts return `409 CHECKOUT_IN_PROGRESS`; failed attempts return `409 CHECKOUT_FAILED`; cancelled orders with successful payments return `409 CHECKOUT_NEEDS_REVIEW`.
+- The client keeps the same key on in-progress/review responses and regenerates it only after terminal failures.
 - The migration adding this column was applied to the configured live database on 2026-12-11.
 
 Shipping and tax:
 
 - Free standard delivery at discounted subtotal ≥ ₹499; otherwise STANDARD ₹39, EXPRESS ₹79, SCHEDULED ₹29.
-- Tax = 5% of discounted subtotal.
-- Coupons: percent/fixed, minimum order, maximum discount, usage limit, expiry, once per user.
+- Tax = 5% of discounted subtotal; coupon discount is clamped to the subtotal.
+- Coupons: percent/fixed, minimum order, maximum discount, usage limit, expiry, once per user. Per-user use is serialized by the advisory lock; global max usage is enforced by the conditional increment.
 
-Payments are **simulated only**. UPI values containing `fail` decline; card numbers ending `4242` decline; COD always succeeds. No real money moves.
+Payments are **simulated only**. UPI values containing `fail` decline; card numbers ending `4242` decline; COD is accepted but remains `PENDING` until delivery. No real money moves.
 
 ---
 
@@ -187,7 +195,7 @@ Key relationships and constraints:
 - `Order` belongs to one user and one address.
 - `Payment` belongs to an order.
 - `CouponUsage` is unique per coupon/order and user/coupon.
-- `Order.idempotencyKey` is optional and unique.
+- `Order.idempotencyKey` is optional at the schema level for migrated rows and unique; checkout requires it.
 - Inventory is one row per product.
 - Catalog seed IDs are stable and upserted.
 
@@ -222,7 +230,7 @@ Defaults: `production` when `NODE_ENV=production`, otherwise `development`. `SEE
 | `NEXT_PUBLIC_APP_URL` | Production | Public base URL/origin allowlist |
 | `SEED_MODE` | No | `production`, `development`, or `qa` |
 
-`.env` and `.env*.local` are gitignored. `.env.example` contains placeholders only.
+`.env` and `.env*.local` are gitignored. `.env.example` contains placeholders only. Integration tests require a separate `TEST_DATABASE_URL`; it must never point at the production database.
 
 ---
 
@@ -235,7 +243,8 @@ Defaults: `production` when `NODE_ENV=production`, otherwise `development`. `SEE
 | `npm start` | Serve production build |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint flat config |
-| `npm test` | Node test runner with `tsx` |
+| `npm test` | Node test runner with `tsx`; DB integration tests skip unless `TEST_DATABASE_URL` is set |
+| `npm run test:integration` | Cart/checkout tests against an isolated Postgres DB |
 | `npm run db:seed` | Idempotent seed |
 | `npx prisma migrate deploy` | Apply committed migrations |
 | `npx prisma migrate status` | Migration status |
@@ -245,15 +254,18 @@ Verification on 2026-12-11:
 
 - `npx tsc --noEmit --incremental false` — passed
 - `npm run lint` — passed
-- `npm test` — 13 tests passed
+- `npm test` — 18 unit tests passed; integration suite skipped without `TEST_DATABASE_URL`
+- `npm run test:integration` — 22 tests passed against an isolated local Postgres database
 - `npm run build` — passed; no admin routes in the route manifest
-- Local production server — `/` 200 with security headers; `/admin` 404; `/api/admin/*` 404; unauthenticated `/api/cart` 401; cross-origin login 403
+- Local production server against the isolated database — `/` 200 with security headers; `/admin` 404; `/api/admin/*` 404; unauthenticated `/api/cart` 401; cross-origin login 403
+- Local production checkout runtime checks — COD `PENDING`, duplicate COD/CARD idempotency, missing-key `400`, failed CARD `402` with stock/coupon restore and cart retention, failed-key retry `409`, successful CARD `SUCCESS`, success-page guards, own-order history, print-hidden controls, cross-site checkout `403`, unauthenticated checkout `401`
 - `npm audit --omit=dev` — 0 vulnerabilities
 
 Not verified:
 
-- Full checkout against the configured database (migration is applied, but no end-to-end order was written)
-- End-to-end browser flows, concurrency, load, and backup/restore drills
+- Full checkout against the configured database (migration is applied, but no end-to-end production order was written)
+- Real payment-gateway behavior, refunds, webhooks, and PCI handling
+- Load, browser-driven visual checks, and backup/restore drills
 
 ---
 

@@ -218,7 +218,11 @@ export default function CheckoutPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status >= 400 && res.status < 500) {
+        const keepKey =
+          res.status === 409 &&
+          (data.code === "CHECKOUT_IN_PROGRESS" ||
+            data.code === "CHECKOUT_NEEDS_REVIEW");
+        if (res.status >= 400 && res.status < 500 && !keepKey) {
           idempotencyKeyRef.current = createIdempotencyKey();
         }
         toast.error(data.error || "Could not place order");

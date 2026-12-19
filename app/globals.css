@@ -134,3 +134,40 @@ input[type="number"] {
     text-wrap: balance;
   }
 }
+
+@media print {
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    overflow: visible !important;
+  }
+
+  main {
+    display: block !important;
+  }
+
+  .container {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  [class~="lg:sticky"] {
+    position: static !important;
+  }
+
+  .shadow-sm,
+  .shadow-md {
+    box-shadow: none !important;
+  }
+
+  [class*="bg-card"],
+  [class*="bg-muted"] {
+    background: #fff !important;
+  }
+}

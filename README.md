@@ -45,8 +45,11 @@ Detailed engineering notes are in [`spec.md`](./spec.md). This README is the pro
 - Atomic stock decrement at order creation
 - Coupons: percent/fixed, minimum order, maximum discount, usage limit, expiry, once per user
 - Delivery: free at discounted subtotal ≥ ₹499; otherwise STANDARD ₹39 / EXPRESS ₹79 / SCHEDULED ₹29; tax = 5% of discounted subtotal
-- Idempotent checkout key on orders (migration applied 2026-12-11)
-- Failed payments restore stock, release coupon usage, and keep the cart for retry
+- Required checkout idempotency key on orders (migration applied 2026-12-11)
+- Transactional order creation with current database prices, stock decrement, coupon claim, and per-user coupon locking
+- COD orders remain payment-`PENDING` until delivery; simulated CARD/UPI payments capture immediately
+- Failed payments cancel the order, restore stock, release coupon usage exactly once, and keep the cart for retry
+- Duplicate submissions return the original order; in-progress/unresolved attempts return explicit retry codes
 
 ### Payments (simulated)
 
@@ -56,9 +59,9 @@ Checkout uses a **demo payment provider** (`lib/services/payment.ts`). There is 
 |--------|--------------------|
 | UPI | Well-formed UPI IDs succeed; IDs containing `fail` decline |
 | Card | Any 16-digit number succeeds; numbers ending `4242` decline |
-| COD | Always succeeds |
+| COD | Checkout is accepted, but payment stays `PENDING` until delivery |
 
-Do not treat stored payment rows as real money movement. A production gateway would replace that module without changing checkout orchestration.
+Successful simulated CARD/UPI payments are marked `SUCCESS` and clear the cart. COD orders clear the cart and remain `PENDING`. Failed payments cancel the order, restore inventory and coupon usage, and keep the cart for retry. Do not treat stored payment rows as real money movement. A production gateway would replace that module without changing checkout orchestration.
 
 ### Accounts and access
 
@@ -123,7 +126,7 @@ flowchart TB
   AUTH -.->|"session cookie"| UI
 ```
 
-**Checkout flow:** guest cart in local storage → `CartSync` merges into `PUT /api/cart` on login → authenticated mutations persist server-side → `POST /api/checkout` → `createOrderFromCart` reads the server cart (stock, coupon, fees in a transaction) → demo `processPayment` → order + payment rows → cart cleared only on success.
+**Checkout flow:** guest cart in local storage → `CartSync` merges via `POST /api/cart/merge` on login → authenticated mutations persist server-side → `POST /api/checkout` (required idempotency key) → `placeOrder` → `createOrderFromCart` reads the server cart, revalidates coupon/address, decrements stock, and creates the order in one transaction → demo `processPayment` → payment finalized and cart cleared; failed payment rolls back inventory/coupon and keeps the cart.
 
 **Runtime topology:** Vercel hosts the Next.js app; the app uses Neon’s **pooled** URL at runtime. Prisma CLI migrations use the **direct (unpooled)** URL. See `prisma/schema.prisma` (`directUrl`).
 
@@ -139,7 +142,7 @@ components/       # UI primitives and feature components
 lib/              # auth, db, validation, http/rate-limit, services
 prisma/           # schema, migrations, idempotent seed
 store/            # Zustand stores
-tests/            # unit tests (Node test runner)
+tests/            # unit and database integration tests (Node test runner)
 public/           # local product/category/offer assets
 spec.md           # current engineering specification
 IMAGERY.md        # product image sources and licenses
@@ -161,6 +164,8 @@ Requires Node.js **>= 20.9** (Next.js 16 requirement).
 | `AUTH_SECRET` | HMAC secret for session JWTs | Yes | Long random value; rotate if leaked |
 | `NEXT_PUBLIC_APP_URL` | Public base URL | Production | Local: `http://localhost:3000` · Production: `https://67croissants.vercel.app` |
 | `SEED_MODE` | Seed safety mode | No | `production`, `development`, or `qa`; see seeding |
+| `TEST_DATABASE_URL` | Isolated DB for integration tests | Tests only | Never point at production |
+| `PAYMENT_SIMULATION_DELAY_MS` | Demo payment latency | No | Defaults to `1200`; tests set `0` |
 
 `.env` and `.env*.local` are gitignored. [`.env.example`](./.env.example) contains placeholders only—no real credentials.
 
@@ -199,12 +204,13 @@ Production mode never creates users or known-password accounts. `SEED_DEMO_DATA`
 | `npm run dev` | Local dev server → `http://localhost:3000` |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm run typecheck` / `npm run lint` | TypeScript · ESLint |
-| `npm test` | Unit tests with Node + `tsx` |
+| `npm test` | Unit tests with Node + `tsx`; integration tests skip unless `TEST_DATABASE_URL` is set |
+| `npm run test:integration` | Cart/checkout integration tests against an isolated Postgres database |
 | `npx prisma migrate deploy` | Apply migrations |
 | `npm run db:seed` | Idempotent seed |
 | `npm run db:studio` | Prisma Studio |
 
-Verification performed on 2026-12-11: typecheck, lint, 13 unit tests, production build, local production route/header checks, and `npm audit --omit=dev` (0 vulnerabilities). The idempotency migration is applied. Full checkout against the configured database is not verified because no end-to-end order was written.
+Verification performed on 2026-12-11: typecheck, lint, 18 unit tests, 22 isolated-database cart/checkout integration tests, production build, local production API/page checks against the isolated database, and `npm audit --omit=dev` (0 vulnerabilities). Runtime checks covered COD pending orders, duplicate idempotency, failed CARD rollback, successful CARD capture, success-page guards, order history, print controls, and auth/cross-site rejection. The idempotency migration is applied. Full browser checkout against the configured production database is not verified because no end-to-end production order was written.
 
 ---
 

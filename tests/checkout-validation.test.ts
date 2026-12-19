@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardSchema, checkoutSchema } from "../lib/validation";
+import {
+  cardSchema,
+  cartLineInputSchema,
+  cartReplaceSchema,
+  cartUpdateSchema,
+  checkoutSchema,
+} from "../lib/validation";
+import { calculateCouponDiscount } from "../lib/services/orders";
 
 const validCheckout = {
   addressId: "addr_1",
@@ -52,4 +59,74 @@ test("cardSchema rejects missing expiry and CVV", () => {
     number: "4111111111111111",
   });
   assert.equal(result.success, false);
+});
+
+test("cart schemas accept valid line and replacement payloads", () => {
+  assert.equal(
+    cartLineInputSchema.safeParse({ productId: "p1", quantity: "2" }).success,
+    true
+  );
+  assert.equal(
+    cartReplaceSchema.safeParse({
+      items: [{ productId: "p1", quantity: 2 }],
+    }).success,
+    true
+  );
+});
+
+test("cart schemas reject malformed quantities and empty product ids", () => {
+  assert.equal(
+    cartLineInputSchema.safeParse({ productId: "p1", quantity: 0 }).success,
+    false
+  );
+  assert.equal(
+    cartLineInputSchema.safeParse({ productId: " ", quantity: 1 }).success,
+    false
+  );
+  assert.equal(
+    cartUpdateSchema.safeParse({ productId: "p1", quantity: 0 }).success,
+    true
+  );
+  assert.equal(
+    cartUpdateSchema.safeParse({ productId: "p1", quantity: -1 }).success,
+    false
+  );
+});
+
+test("calculateCouponDiscount applies percentage, caps, and never exceeds subtotal", () => {
+  assert.equal(
+    calculateCouponDiscount(
+      { discountType: "PERCENT", discountValue: 10, maxDiscount: null },
+      500
+    ),
+    50
+  );
+  assert.equal(
+    calculateCouponDiscount(
+      { discountType: "PERCENT", discountValue: 50, maxDiscount: 30 },
+      500
+    ),
+    30
+  );
+  assert.equal(
+    calculateCouponDiscount(
+      { discountType: "FIXED", discountValue: 1000, maxDiscount: null },
+      300
+    ),
+    300
+  );
+  assert.equal(
+    calculateCouponDiscount(
+      { discountType: "FIXED", discountValue: -10, maxDiscount: null },
+      300
+    ),
+    0
+  );
+  assert.equal(
+    calculateCouponDiscount(
+      { discountType: "PERCENT", discountValue: 10, maxDiscount: 0 },
+      500
+    ),
+    0
+  );
 });

@@ -4,6 +4,7 @@ import { CheckCircle2, Package, Truck, ArrowRight, MapPin, Calendar } from "luci
 import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { paymentBadge } from "@/lib/order-status";
 import { formatINR, formatDate } from "@/lib/utils";
 
 export default async function CheckoutSuccessPage({
@@ -24,6 +25,14 @@ export default async function CheckoutSuccessPage({
 
   if (!order) redirect("/");
 
+  const isConfirmed =
+    order.paymentMethod === "COD"
+      ? order.status !== "CANCELLED" &&
+        order.paymentStatus !== "FAILED"
+      : order.paymentStatus === "SUCCESS";
+
+  if (!isConfirmed) redirect(`/orders/${order.id}`);
+
   return (
     <div className="container max-w-2xl py-10 lg:py-16">
       <div className="text-center">
@@ -35,6 +44,9 @@ export default async function CheckoutSuccessPage({
         </h1>
         <p className="mt-2 text-muted-foreground">
           Thank you for shopping with 67Croissants. Your order is confirmed.
+          {order.paymentMethod === "COD"
+            ? " Payment is due on delivery."
+            : " Payment was processed by the demo provider."}
         </p>
         <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm">
           <Package className="h-4 w-4 text-primary" />
@@ -51,7 +63,9 @@ export default async function CheckoutSuccessPage({
           </div>
           <div>
             <p className="text-muted-foreground">Payment</p>
-            <p className="font-semibold">{order.paymentMethod}</p>
+            <p className="font-semibold">
+              {order.paymentMethod} · {paymentBadge(order.paymentStatus)}
+            </p>
           </div>
           <div>
             <p className="text-muted-foreground">Delivery</p>

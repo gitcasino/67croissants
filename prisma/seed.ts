@@ -555,6 +555,24 @@ async function seedCatalog() {
   });
   const existingBySlug = new Map(existingProducts.map((p) => [p.slug, p]));
 
+  // Reconcile existing product category IDs with the canonical category mapping.
+  // This repairs partially seeded databases where a product may reference a
+  // categoryId that no longer exists.
+  const expectedCategoryIdBySlug = new Map<string, string>();
+  for (const p of products) {
+    const catId = categoryMap[p.category];
+    if (catId) expectedCategoryIdBySlug.set(p.slug, catId);
+  }
+  for (const existing of existingProducts) {
+    const expectedCatId = expectedCategoryIdBySlug.get(existing.slug);
+    if (expectedCatId && existing.categoryId !== expectedCatId) {
+      await prisma.product.update({
+        where: { id: existing.id },
+        data: { categoryId: expectedCatId },
+      });
+    }
+  }
+
   let productsCreated = 0;
   let productsUpdated = 0;
   let productsSkipped = 0;

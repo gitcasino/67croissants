@@ -35,7 +35,7 @@ export default async function OrderDetailPage({
 
   return (
     <div className="container py-8 lg:py-10">
-      <Link href="/orders" className="mb-4 flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
+      <Link href="/orders" className="mb-4 flex items-center gap-1 text-sm text-muted-foreground hover:text-primary print:hidden">
         <ChevronLeft className="h-4 w-4" />
         Back to My Orders
       </Link>

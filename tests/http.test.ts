@@ -10,9 +10,10 @@ function request(headers: Record<string, string> = {}) {
   });
 }
 
-test("rejectCrossSiteRequest allows same-origin requests", () => {
+test("rejectCrossSiteRequest allows a request whose origin matches the configured trusted origin", () => {
+  process.env.NEXT_PUBLIC_APP_URL = "https://shop.example.com";
   const result = rejectCrossSiteRequest(
-    request({ origin: "https://shop.example.com", host: "shop.example.com" })
+    request({ origin: "https://shop.example.com" })
   );
   assert.equal(result, null);
 });
